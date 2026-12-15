@@ -20,6 +20,7 @@
 ## 다음 작업과 작성 양식
 
 - [B 최종 보고서 담당 원고](B-final-report.md) (2026-12-15 B 본문 작성 완료): 노션 초안에 맞춘 환경·EDA·SVM·ModernBERT 설명과 공식 test 결과·한계·코드 흐름. 수정 제안 없이 Word/한글에 옮길 본문.
+- [B 설치·실행 재현 환경](B-reproduction-environment.md): 새 Windows 가상환경 검증 범위, 고정 설치 버전, SVM 실행 절차와 ModernBERT GPU 확인 항목.
 
 - **팀 합의 마감:** 11/18까지 고전·심화 실행과 결과 템플릿 작성 완료. 11/20까지 4명 모두 질문 중심화 적용. 11/25 중간 발표(질의응답, val 결과 기준; B 발표, A PPT, C 자료 정리, D 대본). 그 외 11/19~12/14 작업 미배정, 12/15 test 일괄 채점, 12/15~12/18 최종 보고서 작성·제출.
 - [Kaggle·Google Colab 실행 안내](notebook-environments.md): 두 환경의 GPU 설정·입력 준비·실행·결과 보관 방법.

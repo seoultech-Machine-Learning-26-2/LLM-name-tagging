@@ -10,14 +10,14 @@
 | --- | --- |
 | 공통 EDA·특징 코드 검증 | Windows, Python 3.12.2, NumPy 2.4.4, pandas 3.0.2, scikit-learn 1.6.1, SciPy 1.15.3, matplotlib 3.10.9, joblib 1.4.2 |
 | SVM 학습 | Google Colab, Linux-6.6.159 x86_64, CPU, Python 3.13.16, NumPy 2.4.6, pandas 2.2.3, scikit-learn 1.6.1 |
-| ModernBERT 학습 | Google Colab, Tesla T4 15GB, Python 3.13.16, PyTorch 2.14.1+cu130, transformers 5.23.0, NumPy 2.4.6, pandas 2.2.3, scikit-learn 1.6.1 |
+| ModernBERT 학습 | summary.json에 직접 기록된 항목: Google Colab, Tesla T4, Python 3.13.16, PyTorch 2.14.1+cu130, transformers 5.23.0. NumPy·pandas·scikit-learn의 동일 실행 세션 버전은 별도 확인 필요 |
 | 공식 통합 채점(C) | Linux CPU, Python 3.13.18, NumPy 2.1.3, pandas 2.3.3, scikit-learn 1.6.1, SciPy 1.16.3 |
 
 환경은 단계별 기록이며 하나의 공통 설치 환경이라고 합치지 않는다. ModernBERT 체크포인트는 `answerdotai/ModernBERT-base`, 기록된 revision은 `8949b909ec900327062f0ebf497f51aef5e6f0c8`이다. 초기 실행 코드는 revision을 직접 지정하지 않았고 이후 `2658da7`부터 고정했다는 재현 한계가 있다.
 
 실행 원본·결과는 `hyewon` 브랜치에 보관했다. 초기 학습 코드 `86e3aff`, 8에폭·test 코드 `109f514`, 질문 중심화 코드 `9bbea9f`, 중심화 결과 `2c2639f`를 구분한다. 공식 채점은 C의 `seorin/f9f3c14` 코드와 `202c2fc` 결과를 기준으로 한다. 상세 출처는 9절에 연결했다.
 
-B의 실제 실행 원본은 `notebooks/B_colab.ipynb`다. 이 노트북은 Colab의 설치된 환경에서 실행됐으며 별도 pip 설치 셀은 없다. SVM은 공통 특징 추출 패키지를, ModernBERT는 추가로 PyTorch·transformers를 사용한다. `requirements-b.txt`만으로 ModernBERT GPU 환경까지 재현된다고 보장하지 않는다. 기존 실행 원본을 그대로 보관했으며 새 설치 명령이나 새 학습 코드를 실행 당시 코드처럼 재작성하지 않았다.
+B의 실제 실행 원본은 `notebooks/B_colab.ipynb`다. 노트북에는 `pip -q install -U 'transformers>=4.48'` 설치 셀이 있다. 하한만 지정하므로 실행 시점에 따라 설치 버전이 달라질 수 있다. SVM은 공통 특징 추출 패키지를, ModernBERT는 추가로 PyTorch·transformers를 사용한다. `requirements-b.txt`만으로 ModernBERT GPU 환경까지 재현된다고 보장하지 않는다. 기존 실행 원본은 수정하지 않았다. 새 Windows 가상환경의 설치·실행 확인과 다른 컴퓨터에서의 절차는 [B 재현 환경 안내](B-reproduction-environment.md)에 기록한다. 별도 컴퓨터와 GPU 전체 학습은 검증 완료로 간주하지 않는다.
 
 ## 2. 문제와 실험 목적
 
