@@ -217,6 +217,8 @@ def main():
     p.add_argument("--out-dir", type=Path, default=ROOT / "results/course/A/deberta_centered")
     p.add_argument("--pred-dir", type=Path, default=ROOT / "preds/deberta_centered")
     p.add_argument("--commit", help=".git이 없을 때 기록할 코드 버전")
+    p.add_argument("--with-test", action="store_true",
+                   help="test 예측 파일도 저장한다 (채점은 하지 않음, 팀 일괄 채점용)")
     p.add_argument("--debug-rows", type=int, default=0, help="동작 확인용: train·val 질문을 앞에서부터 이 개수만 사용")
     args = p.parse_args()
     args.out_dir.mkdir(parents=True, exist_ok=True)
@@ -229,7 +231,8 @@ def main():
     else:
         print(f"GPU: {torch.cuda.get_device_name(0)}")
 
-    frames = load_splits(args.data_dir)  # train·val만 (test는 읽지 않음)
+    # 기본은 train·val만. --with-test 를 주면 test도 읽되 채점하지 않고 예측만 저장한다.
+    frames = load_splits(args.data_dir, include_test=args.with_test)
     if args.debug_rows:
         frames = {k: v[v.prompt_id.isin(sorted(v.prompt_id.unique())[:args.debug_rows])] for k, v in frames.items()}
     frames = {k: v.reset_index(drop=True) for k, v in frames.items()}
@@ -255,6 +258,12 @@ def main():
             P, Z, H = predict(model, data["ids"]["val"], data["groups"]["val"], tok.pad_token_id, device, args.amp)
             ev.save_pred(frames["val"].id, P, ev.CLASSES, args.pred_dir / f"val_{name}.csv")
             s = ev.score(data["y"]["val"], P)
+            if args.with_test:  # 팀 일괄 채점 합의: test는 예측만 저장하고 지표를 계산하지 않는다
+                P_te, _, _ = predict(model, data["ids"]["test"], data["groups"]["test"],
+                                     tok.pad_token_id, device, args.amp)
+                ev.save_pred(frames["test"].id, P_te, ev.CLASSES,
+                             args.pred_dir / f"test_{name}.csv")
+                print(f"  → test 예측 저장 (채점 없음): test_{name}.csv", flush=True)
             _, Z_tr, H_tr = predict(model, data["ids"]["train"], data["groups"]["train"], tok.pad_token_id,
                                     device, args.amp)
             pt_z = base.probe(Z_tr, frames["train"].prompt_id.to_numpy(), data["y"]["train"], seed)
@@ -286,11 +295,13 @@ def main():
     summary.to_csv(args.out_dir / "val_results.csv", index=False)
     hist.to_csv(args.out_dir / "history.csv", index=False)
     plot(hist, summary, args.out_dir / "fig_condition_comparison.png")
-    meta = {"model": args.model, "conditions": {c: {"center": CONDITIONS[c][0], "lambda": CONDITIONS[c][1]}
-                                                for c in args.conditions},
+    meta = {"model": args.model, "test_scored": False, "test_preds_saved": bool(args.with_test),
+            "conditions": {c: {"center": CONDITIONS[c][0], "lambda": CONDITIONS[c][1]}
+                           for c in args.conditions},
             "seeds": args.seeds, "n_topics_train": data["n_topic"], "truncated_at_max_len": data["n_trunc"],
             "args": {k: str(v) for k, v in vars(args).items()},
-            "environment": base.env_info(device), "code_commit": commit, "test_read": False,
+            "environment": base.env_info(device), "code_commit": commit,
+            "test_read": bool(args.with_test),
             "notes": ["배치 = 질문 하나의 응답 전부, 중심화 평균도 그 안에서만 계산 (정답 사용 안 함)",
                       "중심화 조건의 작성자 헤드 입력: [z ; z − 질문 평균]",
                       "probe_*_z: 중심화 전 z, probe_*_head_input: 작성자 헤드 입력 (중심화 조건은 [z ; z − 평균])",
