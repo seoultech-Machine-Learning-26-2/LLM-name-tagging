@@ -101,7 +101,7 @@
 - 작성: C·양서린 · 2026-11-18 · 대상: 전원 · 상태: 열림
 - 내용: C의 최종 결과(val 18개 모델 BA 0.551)는 **질문 중심화**(같은 `prompt_id` 응답 18개의 평균을 빼는 입력 변환)를 써서, test에서도 같은 질문의 응답 묶음을 함께 넣어 예측한다. 응답 하나만 보는 예측은 XGBoost 0.258, Qwen LoRA(Q2) 0.328이다. 헝가리안 배정은 후처리라 주 지표에서 이미 뺐다. 정할 것: 질문 중심화 결과를 공통 비교표의 주 칸에 둘지, "질문 묶음 이용" 칸으로 따로 둘지, 팀 앙상블에 넣을지.
 - 답변:
-- 결정:
+- 결정: (2026-12-15, C·D 합의, 양서린 전달) 질문 묶음 트랙과 응답 단독 트랙을 나눠 따로 앙상블·채점한다. 자세한 내용은 Q-13.
 
 ### Q-9. 실행 환경 버전 기록 방식
 - 작성: C·양서린 · 2026-11-18 · 대상: 전원 · 상태: 열림
@@ -140,6 +140,7 @@
   - C·양서린 (2026-11-18): 1번(C 몫)은 끝냈다. Qwen 개별 모델 val 8개를 `seorin` `preds/`에 올렸다(`463966c`: Q2·Q3 seed 42, V3·Q4 seed 42/43/44). 공통 `evaluate.py`로 다시 채점해 문서 숫자와 같고, 6개 평균 × 0.8 + `val_C_XGB` × 0.2가 `val_C_FINAL`과 일치한다. 이름 짝: `test_C_V3_seed43.csv` ↔ `val_V3_rdrop_seed43.csv`, `test_C_Q2.csv` ↔ `val_Q2_lora_flat_seed42.csv` 식이다. 개별 파일이 모두 있으므로 3번에서 `C_FINAL` 대신 개별 파일만 쓰는 것도 가능하다. 2~5번은 회의에서 정한다.
   - C·양서린 (2026-11-18, 회의 후): 결정 4(seed별 파일)를 반영했다. XGBoost seed별 val·test 파일 6개(`val_C_XGB_seed42/43/44.csv`, `test_C_XGB_seed42/43/44.csv`)를 `seorin` `preds/`에 올렸다(`c262b0d`). 학습 설정은 바꾸지 않았고, Kaggle(GPU T4 세션)에서 다시 실행한 노트북 원본은 [`c5bb47c`](https://github.com/seoultech-Machine-Learning-26-2/LLM-name-tagging/blob/c5bb47c/notebooks/kaggle_session_2026-11-18_xgb_seed/llmnametagging.ipynb)이다. 트리 수 627/621/538이 기존과 같고, 세 파일의 평균이 기존 `val_C_XGB`·`test_C_XGB`와 일치한다(최대 차이 3e-8). seed별 val BA는 0.3788/0.3788/0.3813(평균 0.380 ± 0.001)이다. 가속기를 끈 CPU 전용 세션에서는 트리 수가 660/629로 달라져 그 실행은 쓰지 않았다(같은 노트북 셀 10). 결정 3에 따라 Qwen은 V3·Q4 seed 42/43/44 개별 파일 6개를 쓴다.
 - 결정: 1, 5, 6, 7은 앙상블 시점에 결정해도 되는 것이므로 지금 생각하지 않는다. 2는 4명이 모두 11/20까지 질문 중심화를 진행해 github에 올리기로 했고, 3은 C가 Qwen 6개 파일로 고정하기로 한다. 4는 B에 맞게 A, C, D가 seed별로 측정한다. 결정하지 않은 항목은 11/25 중간 발표가 끝난 뒤, 팀 앙상블 전에 정한다(2026-11-18 회의, 정혜원 전달).
+- 결정 (2026-12-15, C·D 합의, 양서린 전달): 3번은 `C_FINAL` 대신 개별 파일만 쓰고, C 심화는 seed마다 V3_s + Q4_s 평균으로 넣는다. 5번 결합은 모델마다 같은 무게의 확률 평균(가중치 조정·확률 보정 없음)으로 한다. 2번은 두 트랙을 나눈다. 자세한 내용은 Q-13.
 
 ### Q-11. 질문 중심화 적용 시 지킬 점 (11/20 적용 전 확인)
 - 작성: C·양서린 · 2026-11-18 · 대상: A / B / D · 상태: 열림
@@ -167,4 +168,29 @@
 
 ## 결정된 항목
 
-(아직 없음)
+### Q-13. 팀 앙상블 후보·선택 규칙 확정 (test 채점 전 고정)
+- 작성: C·양서린 · 2026-12-15 · 대상: 전원 · 상태: 결정 (2026-12-15, C·D 카카오톡 합의, 양서린 전달)
+- 근거: [다음 작업 계획](next-tasks-A-B-C-D.md) 4절 9번(C 제안, C+D가 test 채점 전에 확정), Q-8, Q-10. C와 D가 같은 파일로 각자 계산해 val 숫자가 소수 넷째 자리까지 같음을 확인했다.
+- 결정:
+  1. **트랙 분리:** 질문 묶음 트랙(질문 중심화 사용)과 응답 단독 트랙을 섞지 않고 따로 앙상블·채점한다.
+  2. **결합:** 모델마다 seed 파일을 평균한 뒤, 모델끼리 같은 무게로 확률을 평균한다. 가중치를 val로 조정하지 않고 확률 보정도 하지 않는다(D 확인: 순위 평균은 val에서 더 나빴다, 전체 평균 0.5311 → 0.4705).
+  3. **후보:** 개인 모델 각각 / 고전 평균 / 심화 평균 / 전체 평균 / **상위 3개**(개인 모델 seed 평균 val BA 상위 3개). 후보 전체를 test로 한 번에 채점한다.
+  4. **선택 규칙:** seed별(42/43/44)로 앙상블한 val 18개 모델 BA의 평균이 1위인 후보, 1위와 차이가 1위의 seed 표준편차 이내인 후보가 있으면 그중 val LogLoss가 가장 낮은 후보. seed 파일이 1개인 모델(SVM, Qwen Q2)은 모든 seed에 같은 파일을 쓴다.
+  5. **파일 (원본 커밋: main `87a07d7`, hyewon `fb697b4`, seorin `c5bb47c`):**
+
+     | 모델 | 질문 묶음 트랙 | 응답 단독 트랙 |
+     | --- | --- | --- |
+     | A RF | `val/test_A_rf_d10_sub_seed4*` | `val/test_A_rf_d10_raw_seed4*` |
+     | A DeBERTa | `deberta_centered_seeds/val/test_A_deberta_qb_center_lam0_seed4*` (12월 3 seed) | `deberta_centered_seeds/val/test_A_deberta_qb_nocenter_lam0_seed4*` |
+     | B SVM | `val/test_B_svm_combined_concat_C0.1_seed42` | `val/test_B_svm_combined_C0.1_seed42` (C10은 test 파일 없음) |
+     | B ModernBERT | `val/test_B_modernbert_lam0_ep8_qbatch_center_seed4*` | `val/test_B_modernbert_lam0_ep8_seed4*` |
+     | C XGBoost | `val/test_C_XGB_seed4*` | (응답 단독 파일 없음, 제외) |
+     | C Qwen | seed마다 `val_V3_rdrop_seed{s}`+`val_Q4_hier_seed{s}` / `test_C_V3_seed{s}`+`test_C_Q4_seed{s}` | `val_Q2_lora_flat_seed42` / `test_C_Q2` |
+     | D LR | `val/test_D_lr_combined_mf5000_C10.0_concat_seed4*` | `val/test_D_lr_combined_mf5000_C100.0_seed4*` |
+     | D 융합 | `val/test_D_fusion_style_centered_seed4*` | `val/test_D_fusion_style_seed4*` |
+
+  6. **val로 정한 최종 (test 채점 전):**
+     - 질문 묶음: **상위 3개 = Qwen(V3+Q4)·LR·DeBERTa**, val BA 0.5253 ± 0.0126, LogLoss 1.3140 (1위 전체 평균 0.5261 ± 0.0162와 표준편차 이내)
+     - 응답 단독: **상위 3개 = ModernBERT·LR·Qwen Q2**, val BA 0.3847 ± 0.0064, LogLoss 1.7645 (전체 평균 0.3788 ± 0.0025)
+  7. test는 위 후보 전체를 C가 공통 `eval/evaluate.py`로 **1회** 채점하고, 결과를 보고 후보·규칙·파일을 바꾸지 않는다.
+- 답변:
