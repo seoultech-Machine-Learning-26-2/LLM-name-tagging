@@ -117,7 +117,9 @@ Qwen은 GPU 연산이 완전히 결정적이지 않아, 같은 seed로 다시 �
 
 ### 1.3 재현 절차
 
-**단계 1. 저장소 받기.** 앙상블 코드는 예측 파일을 git 커밋에서 직접 읽으므로, 압축 파일이 아니라 git clone으로 전체 기록을 받아야 한다.
+C 실험은 저장소만 받으면 CPU로 재현할 수 있다. 원본 코드는 실행 당시의 경로와 입력 방식을 그대로 두었고, 다른 컴퓨터에서 실행할 수 있도록 경로와 입력을 읽는 위치만 바꾼 재현용 사본을 experiments/repro/에 두었다. 사본마다 맨 위에 바꾼 내용을 적었다. 자세한 안내는 repro/README.md에 있다.
+
+**단계 1. 저장소 받기.** git clone 또는 압축 파일 모두 된다. 재현용 사본은 git 기록 없이 폴더의 파일만 읽는다.
 
 ```bash
 git clone https://github.com/seoultech-Machine-Learning-26-2/LLM-name-tagging.git
@@ -133,54 +135,57 @@ source .venv/bin/activate
 pip install numpy==2.1.3 pandas==2.3.3 scikit-learn==1.6.1 scipy==1.16.3 xgboost==3.4.1 matplotlib==3.10.0
 ```
 
-**단계 3. 팀 앙상블과 test 채점 재현.** 저장소 최상위 폴더에서 실행한다. 학습은 없고 CPU로 약 10초 걸린다.
+**단계 3. 실행.** 모두 저장소 최상위 폴더에서 실행한다. 시간은 CPU 4코어 기준이다.
 
 ```bash
-python experiments/team_ensemble.py --val-only
-python experiments/team_ensemble.py
-```
-
-첫 명령은 val로 후보를 고르는 단계까지만 실행하며, 마지막 두 줄에 "선택 top3 = ['C_Qwen', 'D_LR', 'A_DeBERTa']"와 "선택 top3 = ['B_ModernBERT', 'D_LR', 'C_Qwen_Q2']"가 나오면 정상이다. 두 번째 명령은 test까지 채점하며, results/team_ensemble/의 결과 4개와 preds/team/의 최종 예측 4개를 다시 만든다. 질문 묶음 상위 3개의 test BA는 0.560, 응답 단독 상위 3개는 0.418이 나와야 한다.
-
-**단계 4. 보고서 그림과 보조 수치 재현.**
-
-```bash
+python experiments/repro/xgb_explore.py
+python experiments/repro/xgb_cv.py
+python experiments/repro/xgb_final.py
+python experiments/repro/team_ensemble_files.py --val-only
+python experiments/repro/team_ensemble_files.py
 python experiments/c_report_figures.py
 ```
 
-results/c_report/에 그림 9개와 CSV 2개가 만들어진다.
+| 명령 | 하는 일 | 시간 | 기대 결과 |
+| --- | --- | --- | --- |
+| xgb_explore.py | XGBoost 설정 탐색 (표 C-8의 단계 1~5) | 약 4분 | val BA 0.202, 0.210, 0.227, 0.235, 0.227, 0.242, 0.237, 0.258, 0.380 |
+| xgb_cv.py | train 내부 질문 단위 5-fold | 약 3분 | 중심화 없음 0.294 ± 0.025, 중심화 0.344 ± 0.010 |
+| xgb_final.py | XGBoost 최종 모델의 seed별 val·test 예측 | 약 1.5분 | 트리 627, 621, 538, val BA 0.3788, 0.3788, 0.3813 |
+| team_ensemble_files.py --val-only | 팀 앙상블 후보를 val로 선택 (test 안 엶) | 약 10초 | 질문 묶음 top3 = ['C_Qwen', 'D_LR', 'A_DeBERTa'], 응답 단독 top3 = ['B_ModernBERT', 'D_LR', 'C_Qwen_Q2'] |
+| team_ensemble_files.py | 후보 전체 test 1회 채점 | 약 10초 | 질문 묶음 상위 3개 test BA 0.560, 응답 단독 상위 3개 0.418 |
+| c_report_figures.py | 보고서 그림 9개와 보조 수치 | 약 5초 | results/c_report/ |
 
-**단계 5. XGBoost 최종 모델 재현 (Kaggle).** Kaggle에서 notebooks/kaggle_session_2026-11-18_xgb_seed/llmnametagging.ipynb를 연다. 입력 데이터로 data/split의 train.csv, val.csv, test.csv와 eval/evaluate.py, features/stylometry.py를 연결하고, 가속기를 GPU T4로 설정한다. 마지막 XGBoost 셀을 실행하면 seed 42, 43, 44의 트리 수가 627, 621, 538, val BA가 0.3788, 0.3788, 0.3813으로 출력되고 preds/ 아래에 seed별 val·test 예측 6개가 만들어진다. 이 셀은 test를 읽자마자 정답 열을 삭제한다.
+*표 C-2. C 재현 명령과 기대 결과.*
 
-**단계 6. Qwen + LoRA 재현 (Kaggle, GPU 필요).** 학습은 notebooks/kaggle_version2/llmnametagging.ipynb의 train_run 함수로 한다. GPU T4 한 장에서 설정 하나(3 epoch)에 약 66~72분, 최대 메모리 약 5.4GB가 든다. 재현할 때는 아래 버전을 설치한다.
+앙상블에 쓴 다른 팀원의 예측 파일 85개는 repro/inputs/<브랜치>/<경로>에 모아 두었고, 각 파일의 원본 커밋과 md5는 results/team_ensemble/input_manifest.csv에 있다. xgb_final.py와 team_ensemble_files.py는 저장소에 있는 결과 파일을 같은 내용으로 다시 쓰므로, 실행 뒤 git status에 변경 사항이 없으면 결과가 바이트 단위로 같다는 뜻이다.
+
+**Qwen + LoRA (GPU 필요).** 학습은 Kaggle 노트북 notebooks/kaggle_version2/llmnametagging.ipynb의 train_run 함수로 했고, 저장한 어댑터로 val 재확인과 test 예측을 한 것은 notebooks/kaggle_session_2026-11-18/llmnametagging.ipynb의 셀 C다. GPU T4 한 장에서 설정 하나(3 epoch)에 약 66~72분, 최대 메모리 약 5.4GB가 든다. 재학습은 GPU 비결정성 때문에 val BA가 소수 셋째 자리 수준에서 달라질 수 있다. Qwen의 예측 결과는 preds/의 확률 파일로 제공하며, 팀 앙상블은 이 파일로 재현된다. 재현할 때는 아래 버전을 설치한다.
 
 ```bash
 pip install torch==2.11.0 transformers==5.23.0 peft==0.21.3 accelerate==1.16.0 flash-linear-attention
 ```
 
-재학습은 GPU 비결정성 때문에 val BA가 소수 셋째 자리 수준에서 달라질 수 있다. 학습 없이 기존 결과를 재현하려면 저장한 LoRA 어댑터와 헤드 가중치를 쓴다. notebooks/kaggle_session_2026-11-18/llmnametagging.ipynb의 셀 C가 어댑터를 불러 val을 다시 예측하고 학습 당시 예측과 비교한 뒤 test 예측을 만든다. 어댑터는 Kaggle 데이터셋 yangseorin/c-assets(seed 42)와 Kaggle 노트북 yangseorin/llmnametagging Version 2의 출력(seed 43, 44)에 있으며, 현재 비공개라 재현하려면 공유 설정이 필요하다.
-
-**단계 7. 팀 기준선 재현.** eval/baseline-v2 브랜치의 eval/baseline_tfidf.ipynb를 Colab에서 연다. 노트북 안의 Google Drive 경로를 데이터 위치로 바꾸면 val BA 0.2904가 나온다.
-
-**탐색 스크립트에 관한 주의.** XGBoost 설정 탐색 스크립트(run_xgb_official.py, cv.py, bfeat.py)는 실행 당시의 개인 업로드 경로와 별도 평가 모듈을 기준으로 작성된 원본이라, 다른 환경에서는 경로를 바꿔야 실행된다. 최종 모델은 단계 5의 노트북으로 재현할 수 있다.
+**팀 기준선.** eval/baseline-v2 브랜치의 eval/baseline_tfidf.ipynb를 Colab에서 열고, 노트북 안의 Google Drive 경로를 데이터 위치로 바꾸면 val BA 0.2904가 나온다.
 
 ### 1.4 재현 확인 결과
 
 | 대상 | 확인 방법 | 결과 |
 | --- | --- | --- |
-| 팀 앙상블과 test 채점 | 2026년 12월 15일, GitHub에서 저장소를 새로 받아 단계 1~3을 그대로 실행 | 결과 CSV 4개와 최종 예측 CSV 4개가 저장소의 파일과 바이트 단위로 같았다. 실행 시간 약 8초 |
-| 보고서 그림과 보조 수치 | 같은 환경에서 단계 4 실행 | 저장소의 파일과 같았다 (git 변경 사항 없음) |
-| XGBoost 최종 모델 | Kaggle GPU T4 세션에서 단계 5 실행 | 트리 수 627, 621, 538과 val BA가 기존과 같았고, seed별 예측 CSV 6개가 바이트 단위로 같았다. 가속기를 끈 CPU 전용 세션에서는 트리 수가 660, 629로 달라졌다 |
-| Qwen 예측 | 저장한 어댑터로 val 재예측 | 8개 모델 중 7개가 학습 당시 예측과 100% 같았고, 1개는 396개 중 395개가 같았다 (99.7%) |
+| XGBoost 설정 탐색 | 2026년 12월 15일, 재현용 사본 xgb_explore.py 실행 (scikit-learn 1.6.1) | 9개 설정의 val BA, train BA, 트리 수가 원본 실행 기록(scikit-learn 1.9.1)과 모두 같았다 |
+| 5-fold 교차검증 | xgb_cv.py 실행 | 0.294 ± 0.025, 0.344 ± 0.010으로 기록과 같았다 |
+| XGBoost 최종 모델 | xgb_final.py 실행, 그리고 Kaggle GPU T4 세션에서 노트북 원본 재실행 | 두 경우 모두 트리 수와 val BA가 같았고, seed별 예측 CSV 6개가 저장소 파일과 바이트 단위로 같았다. Kaggle에서 가속기를 끈 CPU 전용 세션에서는 트리 수가 660, 629로 달라졌다 |
+| 팀 앙상블과 test 채점 | GitHub에서 새로 받은 저장소에서 원본(team_ensemble.py)과 재현용 사본(team_ensemble_files.py)을 각각 실행 | 결과 CSV 4개와 최종 예측 CSV 4개가 저장소 파일과 바이트 단위로 같았다 |
+| 보고서 그림과 보조 수치 | c_report_figures.py 실행 | 저장소 파일과 같았다 |
+| Qwen 예측 | 저장한 어댑터로 val 재예측 | 8개 모델 중 7개가 학습 당시 예측과 100% 같았고, 1개는 396개 중 395개가 같았다 |
 | Qwen 학습 | 같은 seed로 재학습 | GPU 비결정성으로 소폭 차이 (V3 seed 44에서 val BA 0.4848과 0.4823) |
 
-*표 C-2. C 코드의 재현 확인 결과.*
+*표 C-3. C 코드의 재현 확인 결과. 실행 출력은 results/repro_check/에 있다.*
 
 ## 2. 평가 방법 (초안 4절에 추가)
 
 ### 2.1 공통 평가 코드
 
-네 명이 각자 다른 모델을 다루더라도 성능은 같은 기준으로 재야 한다. 이를 위해 공통 평가 코드 eval/evaluate.py를 만들고, 모든 담당자가 id와 18개 클래스의 확률(알파벳순)을 담은 예측 파일만 제출하도록 했다. 파일 형식 검사부터 지표와 신뢰구간 계산까지는 같은 코드가 맡는다. 주요 함수의 역할은 표 C-3과 같다.
+네 명이 각자 다른 모델을 다루더라도 성능은 같은 기준으로 재야 한다. 이를 위해 공통 평가 코드 eval/evaluate.py를 만들고, 모든 담당자가 id와 18개 클래스의 확률(알파벳순)을 담은 예측 파일만 제출하도록 했다. 파일 형식 검사부터 지표와 신뢰구간 계산까지는 같은 코드가 맡는다. 주요 함수의 역할은 표 C-4와 같다.
 
 | 함수 | 역할 |
 | --- | --- |
@@ -191,7 +196,7 @@ pip install torch==2.11.0 transformers==5.23.0 peft==0.21.3 accelerate==1.16.0 f
 | confusion | 실제 클래스 기준으로 정규화한 혼동행렬 |
 | leaderboard, template_table | 비교표와 결과 템플릿 표 생성 |
 
-*표 C-3. 공통 평가 코드의 구성.*
+*표 C-4. 공통 평가 코드의 구성.*
 
 ### 2.2 주 지표의 선택
 
@@ -215,7 +220,7 @@ pip install torch==2.11.0 transformers==5.23.0 peft==0.21.3 accelerate==1.16.0 f
 | 개발사 BA | 0.4523 | 0.4362 |
 | LogLoss / ECE | 2.3244 / 0.1401 | 2.3255 / 0.1487 |
 
-*표 C-4. 팀 기준선의 성능. test 값은 일괄 채점 규칙을 정하기 전에 산출되어 참고로만 쓴다.*
+*표 C-5. 팀 기준선의 성능. test 값은 일괄 채점 규칙을 정하기 전에 산출되어 참고로만 쓴다.*
 
 기준선에는 같은 질문의 응답 18개에 18개 모델을 하나씩 겹치지 않게 배정하는 헝가리안 후처리도 적용해 보았다. 이것만으로 val BA가 0.2904에서 0.4040으로, 형제 정확도가 0.4015에서 0.5242로 올랐다(BA 차이의 95% CI [0.063, 0.164]). 다만 이 후처리는 같은 질문의 응답이 한꺼번에 주어진다는 가정에 기대므로 주 지표에서 제외하고 따로 기록했다.
 
@@ -245,7 +250,7 @@ XGBoost는 팀의 모델 설계 단계에서 문체 특징 사이의 비선형 �
 
 ### 4.3 입력과 설정
 
-입력은 네 묶음으로 구성했다(표 C-5). 문체 특징 32개는 B의 공통 코드를 그대로 썼고, 그중 9개는 train 전체에서 값이 일정했다. 기능어는 the, of, however처럼 주제와 무관하게 쓰이는 99개 단어의 빈도를 전체 단어 수로 나눈 값이다. 문자 3~5그램 TF-IDF는 30,000차원으로 표본 수에 비해 지나치게 커서 TruncatedSVD로 100차원으로 줄였다. 모든 변환기는 train에만 학습시켰다.
+입력은 네 묶음으로 구성했다(표 C-6). 문체 특징 32개는 B의 공통 코드를 그대로 썼고, 그중 9개는 train 전체에서 값이 일정했다. 기능어는 the, of, however처럼 주제와 무관하게 쓰이는 99개 단어의 빈도를 전체 단어 수로 나눈 값이다. 문자 3~5그램 TF-IDF는 30,000차원으로 표본 수에 비해 지나치게 커서 TruncatedSVD로 100차원으로 줄였다. 모든 변환기는 train에만 학습시켰다.
 
 | 묶음 | 차원 | 내용 |
 | --- | --- | --- |
@@ -254,7 +259,7 @@ XGBoost는 팀의 모델 설계 단계에서 문체 특징 사이의 비선형 �
 | 문자 n-gram | 100 | 문자 3~5그램 TF-IDF(min_df=2, 30,000개, sublinear, 대소문자 유지)의 SVD |
 | 질문 중심화 | 없음 | 231개 전체에서 같은 질문 응답의 평균을 뺌 |
 
-*표 C-5. XGBoost 입력 특징.*
+*표 C-6. XGBoost 입력 특징.*
 
 | 설정 | 값 | 정한 방법 |
 | --- | --- | --- |
@@ -265,7 +270,7 @@ XGBoost는 팀의 모델 설계 단계에서 문체 특징 사이의 비선형 �
 | 트리 수 | 최대 3,000, val mlogloss 기준 조기 종료 50 | 실제 627, 621, 538 |
 | seed | 42, 43, 44 | 확률 평균 |
 
-*표 C-6. XGBoost 설정.*
+*표 C-7. XGBoost 설정.*
 
 설정은 한 번에 하나씩 바꾸었고, val BA가 1%p 이상 오를 때만 다음 단계의 기준으로 채택했다.
 
@@ -283,7 +288,7 @@ XGBoost는 팀의 모델 설계 단계에서 문체 특징 사이의 비선형 �
 | 4 | 문자 SVD (응답 단독 최종) | 231 | 0.258 ± 0.001 | 0.999 | 398 |
 | 5 | 질문 중심화 (최종) | 231 | 0.380 ± 0.001 | 1.000 | 538 |
 
-*표 C-7. 단계별 결과. ±는 seed 3개의 표준편차이며 단일 값은 seed 42의 결과다.*
+*표 C-8. 단계별 결과. ±는 seed 3개의 표준편차이며 단일 값은 seed 42의 결과다.*
 
 문체 32개만 쓴 첫 단계의 val BA는 0.202였다. 규제를 더해 0.227, 기능어를 더해 0.242, 문자 n-gram까지 더해 0.258이 되었으며, 이것이 응답 하나만 보는 조건의 최종 설정이다. 여기에 질문 중심화를 적용하자 0.380으로 12.3%p 올라, 모든 단계 중 개선폭이 가장 컸다.
 
@@ -301,7 +306,7 @@ XGBoost는 팀의 모델 설계 단계에서 문체 특징 사이의 비선형 �
 | 형제 정확도 | 0.507 | 0.513 |
 | ECE | 0.061 | 측정 안 함 |
 
-*표 C-8. XGBoost 최종 설정의 성능.*
+*표 C-9. XGBoost 최종 설정의 성능.*
 
 최종 설정의 val BA는 seed별로 0.3788, 0.3788, 0.3813이었다. 결과가 seed에 따라 달라지는 고전 모델 가운데 Random Forest(표준편차 0.020)보다 훨씬 안정적이었다. test BA는 0.399로 val과 비슷했다. ECE가 0.061로 낮아 확률 출력이 비교적 실제 정답률과 잘 맞았다. 질문 중심화를 적용하지 않은 설정은 test 예측을 만들지 않았기 때문에, 중심화 전후의 비교는 val에서만 가능했다.
 
@@ -318,7 +323,7 @@ gain 기준 특징 중요도를 묶음별로 합하면 문자 SVD 0.496, 기능�
 | H3 질문 중심화 | 0.258에서 0.380으로 상승, 5-fold에서도 0.294에서 0.344로 상승 | 지지 |
 | H4 과적합 | 깊이 6의 train BA 0.94~0.96, 규제 후에도 특징을 늘리면 train BA 0.999 이상 | 지지 |
 
-*표 C-9. XGBoost 가설 검증.*
+*표 C-10. XGBoost 가설 검증.*
 
 H1이 기각된 것은 예상과 달랐다. 실제로 정보를 담은 문체 특징은 상수 9개를 뺀 23개에 불과했고 표본도 1,889개로 적었다. 이런 조건에서는 트리가 특징 간 조합을 일반화하기 전에 train에 먼저 맞춰 버린 것으로 해석한다. 반면 주제와 무관한 신호를 더하고 질문 평균을 빼는 것처럼 입력에서 주제의 영향을 줄이는 변화는 모두 효과가 있었다. 이 모델의 성능을 좌우한 것은 알고리즘의 표현력보다 입력의 구성이었다고 볼 수 있다.
 
@@ -358,7 +363,7 @@ LoRA는 사전학습 가중치 `W₀ ∈ ℝ^(d×k)`를 고정하고, 그 변화
 | 정밀도 | fp32 가중치와 fp16 autocast, gradient checkpointing |
 | 학습 시간 | 설정 1회 약 66~72분 (T4) |
 
-*표 C-10. Qwen + LoRA 설정.*
+*표 C-11. Qwen + LoRA 설정.*
 
 배치를 질문 단위로 구성한 것은 중심화를 계산하려면 같은 질문의 응답이 한 배치에 함께 있어야 하기 때문이다. 헤드의 학습률을 LoRA보다 크게 둔 것은 새로 초기화한 헤드는 빠르게 학습시키고 사전학습 본체의 조정은 작게 유지하려는 의도였다. epoch은 val 점수가 가장 높은 지점을 고르지 않고 3으로 미리 고정했다. val이 22문항뿐이어서 epoch을 val로 고르면 그 val에 맞춘 선택이 되기 때문이다. 3 epoch에서 train BA가 0.98에 이르러 학습량은 충분했다. LoRA의 r과 학습률, epoch 수는 일반적으로 쓰는 값을 따랐고 따로 비교하지는 않았다. 비교 실험은 과적합 대응과 중심화, 계층형 헤드처럼 이 문제와 직접 관련된 요소에 집중했다.
 
@@ -379,7 +384,7 @@ LoRA는 사전학습 가중치 `W₀ ∈ ℝ^(d×k)`를 고정하고, 그 변화
 | V3 | Q3에 R-Drop | 적용 | 0.492 | 0.686 | 0.985 | 채택 |
 | Q4 | V3에 계층형 헤드 | 적용 | 0.500 | 0.715 | 0.977 | seed 3개 확인 후 채택 |
 
-*표 C-11. 설정 탐색 결과(seed 42, epoch 3). V1의 규제 강화는 label smoothing 0.1, LoRA dropout 0.1, weight decay 0.05를 함께 적용한 것이다.*
+*표 C-12. 설정 탐색 결과(seed 42, epoch 3). V1의 규제 강화는 label smoothing 0.1, LoRA dropout 0.1, weight decay 0.05를 함께 적용한 것이다.*
 
 본체를 고정한 Q1의 val BA는 0.237이었고, LoRA를 적용한 Q2에서 0.328로 올랐다. Q2와 Q3는 학습 배치, LoRA 설정, 학습률, epoch, seed가 모두 같고 분류기 입력에 H − H̄를 이어 붙였는지만 다르다. 이 변화 하나로 val BA가 0.482로 15.4%p 올랐다. 다만 이로 인해 분류기 입력 차원도 1024에서 2048로 커졌다는 점, seed 42 한 번의 비교라는 점은 함께 밝혀 둔다.
 
@@ -401,7 +406,7 @@ epoch별 val BA를 보면 Q3와 Q4는 epoch 2에서, V3는 epoch 3에서 가장 
 | Q4 | 0.500 | 0.492 | 0.518 | 0.503 ± 0.013 | 0.701 | 0.579 | 0.171 |
 | V3와 Q4의 seed별 평균 | | | | 0.513 ± 0.030 | 0.694 | 0.597 | 0.120 |
 
-*표 C-12. seed 반복 결과. 개발사 BA, 형제 정확도, ECE는 seed별 값의 평균이다. 마지막 행이 팀 앙상블에 사용한 C 모델이다.*
+*표 C-13. seed 반복 결과. 개발사 BA, 형제 정확도, ECE는 seed별 값의 평균이다. 마지막 행이 팀 앙상블에 사용한 C 모델이다.*
 
 seed 42 한 번의 결과만 보면 Q4는 V3보다 0.8%p 높아 채택 기준인 1%p에 미치지 못했다. 그러나 seed 3개의 평균으로는 1.9%p 높아 채택했다. 하나의 seed로 내린 판단이 반복 실험으로 바뀐 사례로, 작은 데이터에서 seed 반복이 필요한 이유를 보여 준다.
 
@@ -412,7 +417,7 @@ seed 42 한 번의 결과만 보면 Q4는 V3보다 0.8%p 높아 채택 기준인
 | Q4 × 3 seed | 0.518 | 0.709 | 0.590 | 1.336 | 0.102 |
 | V3 × 3 + Q4 × 3 | 0.548 | 0.705 | 0.638 | 1.288 | 0.075 |
 
-*표 C-13. seed와 설정을 결합한 예측의 val 성능.*
+*표 C-14. seed와 설정을 결합한 예측의 val 성능.*
 
 같은 설정의 seed 3개를 평균하면 약 2%p, 구조가 다른 V3와 Q4를 합치면 약 3%p가 더 올라, V3 단일 모델(0.492)에서 0.548이 되었다. 결합할수록 LogLoss와 ECE도 함께 낮아져 확률의 품질이 좋아졌다.
 
@@ -430,7 +435,7 @@ LoRA 어댑터(개당 약 20MB)는 저장소에 올리지 않았다. seed 42의 
 | H4 계층형 헤드 | 모델 BA 1.9%p, 개발사 BA 0.684에서 0.701로 상승, 형제 정확도는 0.579로 변화 없음 | 부분 지지 |
 | H5 앙상블 | V3 단일 0.492에서 6개 결합 0.548로 상승 | 지지 |
 
-*표 C-14. Qwen + LoRA 가설 검증.*
+*표 C-15. Qwen + LoRA 가설 검증.*
 
 H1에서 본체를 고정한 모델은 train을 완전히 외우면서도 val은 0.237에 머물렀다. LoRA를 적용하자 train BA는 오히려 내려가고 val은 올랐는데, 사전학습 표현을 과제에 맞게 조정한 효과로 볼 수 있다. H2의 중심화 효과는 팀의 8개 모델 가운데 가장 컸고, 본체를 고정한 상태에서도 20%p가 올라 LoRA와 무관하게 작동했다.
 
@@ -483,8 +488,10 @@ XGBoost와 Qwen은 같은 개발사 쌍에서 함께 틀리는 경향이 있었�
 | notebooks/kaggle_session_2026-11-18_xgb_seed/llmnametagging.ipynb | XGBoost seed별 val·test 예측 |
 | experiments/team_ensemble.py | 팀 앙상블과 test 1회 채점 (--val-only로 val만 확인 가능) |
 | experiments/c_report_figures.py | 보고서 그림과 보조 수치 생성 |
+| experiments/repro/ (xgb_explore.py, xgb_cv.py, xgb_final.py, team_ensemble_files.py) | 재현용 사본. 원본과 같은 코드에서 경로와 입력 위치만 바꿈 (repro/README.md) |
+| repro/inputs/ | 팀 앙상블 입력 예측 파일 85개 (git 기록 없이 실행할 때 사용) |
 
-*표 C-15. C 담당 코드.*
+*표 C-16. C 담당 코드.*
 
 Qwen의 학습 함수 train_run은 질문 하나의 응답 18개를 한 배치로 받아 토크나이저(최대 384 토큰)를 거쳐 LoRA가 적용된 Qwen에 넣는다. 마지막 층을 평균해 얻은 H에 질문 평균을 뺀 값을 이어 붙여 헤드에 넣고, 교차 엔트로피에 R-Drop 항과 개발사 보조 손실을 더해 LoRA와 헤드만 갱신한다. 예측 함수 predict도 질문 단위로 묶어 처리한다.
 
@@ -502,8 +509,7 @@ Qwen은 LoRA의 r, 학습률, epoch 수를 비교하지 않았다. Q2와 Q3의 �
 
 ## 10. 제출 코드 관련 확인 사항 (통합 담당자 메모, 본문에서 제외)
 
-공지에 따르면 채점자가 제출 코드를 실행했을 때 오류 없이 동작해야 한다. 2부 1.3과 1.4대로 팀 앙상블, test 채점, 보고서 그림은 새로 받은 저장소에서 그대로 재현됨을 확인했다. 다만 다음은 제출 전에 팀이 정해야 한다.
+공지에 따르면 채점자가 제출 코드를 실행했을 때 오류 없이 동작해야 한다. C 코드는 2026년 12월 15일 재현용 사본(experiments/repro/)과 입력 폴더(repro/inputs/)를 추가해, 압축 파일로 받아도 CPU에서 그대로 실행되도록 했다(1.3, 1.4). 남은 것은 다음 두 가지다.
 
-- 제출을 압축 파일로 할 경우 team_ensemble.py는 git 기록이 없어 실행되지 않는다. 저장소 링크를 함께 내거나, 예측 파일을 폴더에서 읽는 사본을 따로 만들지 정해야 한다.
-- run_xgb_official.py, cv.py, bfeat.py는 실행 당시의 개인 업로드 경로와 별도 평가 모듈 기준이다. 실행 안내만 덧붙일지, 경로를 바꾼 사본을 둘지 정해야 한다.
-- Kaggle 입력 데이터셋(yangseorin/dataset, evaluate, stylometry, c-assets, test-predict)과 Qwen 어댑터는 비공개다. 채점자가 Qwen 예측을 재현하려면 공개 또는 공유 설정이 필요하다.
+- Qwen + LoRA는 GPU가 필요하고, LoRA 어댑터가 담긴 Kaggle 데이터셋(yangseorin/c-assets)과 노트북 출력이 비공개다. 채점자가 Qwen 예측까지 다시 만들려면 공개 또는 공유 설정이 필요하다. 예측 확률 파일은 저장소에 있으므로 앙상블 재현에는 문제가 없다.
+- XGBoost 응답 단독(질문 중심화 없음) 예측 파일이 test 채점 이후에 seorin에 추가되었다(d859d95, val seed 평균 0.2584). Q-13에서 미리 정한 후보에 없던 파일이라 채점하지 않았다. 보고서에 넣으려면 사후 추가 채점임을 밝혀야 한다.
