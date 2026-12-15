@@ -1,0 +1,9 @@
+model,solo_val,center_val,solo_test,center_test
+Random Forest,0.205,0.274,0.246,0.338
+Linear SVM,0.301,0.386,0.314,0.415
+XGBoost,0.2584,0.3796,0.2995,0.3986
+Logistic Regression,0.338,0.412,0.333,0.411
+DeBERTa,0.294,0.4,0.37,0.5
+ModernBERT,0.341,0.38,0.374,0.432
+Qwen + LoRA,0.328,0.513,0.377,0.568
+Sentence-BERT fusion,0.275,0.358,0.287,0.333
