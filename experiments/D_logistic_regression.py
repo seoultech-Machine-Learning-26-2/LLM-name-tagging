@@ -119,7 +119,7 @@ def build_matrices(kind, mf, mode, frames, split):
     return np.hstack([dense(Xtr), Ctr]), np.hstack([dense(Xs), Cs])
 
 
-def run(kind, C, frames, y, seed, mf=BASE_MF, split="val", mode="raw"):
+def run(kind, C, frames, y, seed, mf=BASE_MF, split="val", mode="raw", score=True):
     ytr = y["train"]
     Xtr, Xs = build_matrices(kind, mf, mode, frames, split)
     with warnings.catch_warnings(record=True) as caught:
@@ -135,13 +135,14 @@ def run(kind, C, frames, y, seed, mf=BASE_MF, split="val", mode="raw"):
     P = np.zeros((Xs.shape[0], 18))
     P[:, lr.classes_] = lr.predict_proba(Xs)
     pred_s = time.perf_counter() - t0
-    s = ev.score(y[split], P)
+    s = ev.score(y[split], P) if score else None
     Ptr = np.zeros((Xtr.shape[0], 18))
     Ptr[:, lr.classes_] = lr.predict_proba(Xtr)
     train_ba = balanced_accuracy_score(ytr, Ptr.argmax(1))
     name = cfg_name(kind, C, mf, mode)
     dim = lr.coef_.shape[1]
-    print(f"  {name:36s} dim {dim:<6} train {train_ba:.4f} val {s['model_BA']:.4f}"
+    shown = f"{split} {s['model_BA']:.4f}" if score else f"{split} 채점 생략"
+    print(f"  {name:36s} dim {dim:<6} train {train_ba:.4f} {shown}"
           f"  {'' if converged else '미수렴!'} {fit_s:5.1f}s", flush=True)
 
     row = {
@@ -154,13 +155,14 @@ def run(kind, C, frames, y, seed, mf=BASE_MF, split="val", mode="raw"):
         "seed": seed, "split": split, "n_samples": len(frames[split]), "n_features": dim,
         "samples_per_feature": round(len(frames["train"]) / dim, 3),
         "train_model_BA": train_ba, "company_method": "prob_sum",
-        "accuracy": s["model_Acc"], "macro_f1": s["model_F1"],
-        "log_loss": s["model_LogLoss"], "ece": s["model_ECE"],
-        "sibling_acc": s["sibling_Acc"],
         "n_iter": n_iter, "converged": converged,
         "fit_seconds": round(fit_s, 2), "predict_seconds": round(pred_s, 3),
     }
-    row.update(s)
+    if score:
+        row.update({"accuracy": s["model_Acc"], "macro_f1": s["model_F1"],
+                    "log_loss": s["model_LogLoss"], "ece": s["model_ECE"],
+                    "sibling_acc": s["sibling_Acc"]})
+        row.update(s)
     return row, lr, P
 
 
@@ -430,6 +432,28 @@ def compare_val(args, frames, y, out, commit):
         ev.save_pred(frames["val"].id, P, ev.CLASSES,
                      args.pred_dir / f"val_D_lr_{best.config}_seed{seed}.csv")
 
+    for name in (args.save_config or []):
+        if name == best.config:
+            print(f"\n[seed 변동] {name}: 최고 설정과 같아 건너뜀")
+            continue
+        hit = lr[lr.config == name]
+        if hit.empty:
+            sys.exit(f"--save-config {name}: 탐색한 설정에 없다. "
+                     f"val_results.csv 의 config 값을 쓴다.")
+        extra = hit.iloc[0]
+        hp = json.loads(extra.params)
+        print(f"\n[seed 변동] {name} (--save-config)")
+        for seed in SEEDS:
+            if seed == 42:
+                P = Ps[name]
+            else:
+                row, _, P = run(extra.feature_set, hp["C"], frames, y, seed,
+                                hp["max_features"] or BASE_MF,
+                                mode=hp.get("centering", "raw"))
+                rows.append(row)
+            ev.save_pred(frames["val"].id, P, ev.CLASSES,
+                         args.pred_dir / f"val_D_lr_{name}_seed{seed}.csv")
+
     res = pd.DataFrame(rows).assign(code_commit=commit)
     res.to_csv(out / "val_results.csv", index=False)
     (res[res.model == "LogisticRegression"]
@@ -466,23 +490,33 @@ def compare_val(args, frames, y, out, commit):
 
 
 def final_test(args, frames, y, out, commit, name):
-    target = out / f"test_results_{name}.csv"
+    score = not args.no_score
+    target = out / (f"test_results_{name}.csv" if score else f"test_preds_{name}.csv")
     if target.exists() and not args.force:
         sys.exit(f"{target} 가 이미 있다. 재평가는 튜닝이 된다. 덮어쓰려면 --force.")
     parts = name.split("_")
     kind = parts[0]
     mf = int([p[2:] for p in parts if p.startswith("mf")][0]) if "mf" in name else BASE_MF
     C = float([p[1:] for p in parts if p.startswith("C")][0])
+    mode = next((m for m in CENTERING if m != "raw" and name.endswith(f"_{m}")), "raw")
+    if cfg_name(kind, C, mf, mode) != name:
+        sys.exit(f"설정 이름을 해석하지 못했다: {name} -> {cfg_name(kind, C, mf, mode)}")
     rows = []
     for seed in SEEDS:
-        row, pipe, P = run(kind, C, frames, y, seed, mf, split="test")
+        row, pipe, P = run(kind, C, frames, y, seed, mf, split="test", mode=mode, score=score)
+        pred_path = args.pred_dir / f"test_D_lr_{name}_seed{seed}.csv"
+        ev.save_pred(frames["test"].id, P, ev.CLASSES, pred_path)
+        row["pred_file"] = pred_path.name
         rows.append(row)
-        ev.save_pred(frames["test"].id, P, ev.CLASSES,
-                     args.pred_dir / f"test_D_lr_{name}_seed{seed}.csv")
     res = pd.DataFrame(rows).assign(code_commit=commit)
     res.to_csv(target, index=False)
-    print(res[["run_id", "model_BA", "accuracy", "macro_f1", "company_BA"]]
-          .to_string(index=False, float_format=lambda v: f"{v:.4f}"))
+    if score:
+        print(res[["run_id", "model_BA", "accuracy", "macro_f1", "company_BA"]]
+              .to_string(index=False, float_format=lambda v: f"{v:.4f}"))
+    else:
+        print("\ntest 채점을 생략했다. 예측 파일만 저장했고 지표는 계산하지 않았다.")
+        print(res[["run_id", "config", "centering", "split", "n_samples", "pred_file"]]
+              .to_string(index=False))
     return res
 
 
@@ -502,6 +536,10 @@ def main():
     p.add_argument("--out-dir", type=Path, default=ROOT / "results/course/D/logistic_regression")
     p.add_argument("--pred-dir", type=Path, default=ROOT / "preds")
     p.add_argument("--final", help="test를 1회 평가할 설정 이름 (예: combined_mf5000_C100.0)")
+    p.add_argument("--no-score", action="store_true",
+                   help="--final 에서 test 예측만 저장하고 채점은 하지 않는다 (팀 일괄 채점용)")
+    p.add_argument("--save-config", action="append", metavar="CONFIG",
+                   help="최고 설정 외에 val 예측을 seed별로 저장할 설정 이름 (여러 번 지정 가능)")
     p.add_argument("--force", action="store_true")
     p.add_argument("--commit")
     args = p.parse_args()
@@ -525,8 +563,10 @@ def main():
     if open_test:
         final_test(args, frames, y, args.out_dir, commit, args.final)
         meta["final_config"] = args.final
+        meta["test_scored"] = not args.no_score
     else:
         meta.update(compare_val(args, frames, y, args.out_dir, commit)[1])
+        meta["saved_configs"] = args.save_config or []
 
     (args.out_dir / "metadata.json").write_text(
         json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")

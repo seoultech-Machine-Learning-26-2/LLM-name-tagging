@@ -190,16 +190,17 @@ def n_params(model):
     return sum(p.numel() for p in model.parameters() if p.requires_grad)
 
 
-def run_branch(branch, X, y, seed, hp, encoder, split="val", curve=None):
+def run_branch(branch, X, y, seed, hp, encoder, split="val", curve=None, score=True):
     model, best_epoch, fit_s = train_branch(X[branch], y, seed, hp, log=curve)
     t0 = time.perf_counter()
     P = predict_proba(model, X[branch][split])
     pred_s = time.perf_counter() - t0
-    s = ev.score(y[split], P)
+    s = ev.score(y[split], P) if score else None
     train_ba = balanced_accuracy_score(y["train"],
                                        predict_proba(model, X[branch]["train"]).argmax(1))
+    shown = f"{split}_BA {s['model_BA']:.4f}" if score else f"{split} 채점 생략"
     print(f"  {branch:9s} seed {seed}  best_epoch {best_epoch:3d}  "
-          f"val_BA {s['model_BA']:.4f}  {fit_s:5.1f}s", flush=True)
+          f"{shown}  {fit_s:5.1f}s", flush=True)
     row = {
         "run_id": f"D_fusion_{branch}_seed{seed}", "owner": "D", "model": "SBERT+MLP",
         "config": branch, "feature_set": branch.replace("_centered", ""),
@@ -211,12 +212,13 @@ def run_branch(branch, X, y, seed, hp, encoder, split="val", curve=None):
         "n_samples": len(y[split]), "n_features": X[branch][split].shape[1],
         "n_trainable_params": n_params(model), "best_epoch": best_epoch,
         "train_model_BA": train_ba, "company_method": "prob_sum",
-        "accuracy": s["model_Acc"], "macro_f1": s["model_F1"],
-        "log_loss": s["model_LogLoss"], "ece": s["model_ECE"],
-        "sibling_acc": s["sibling_Acc"],
         "fit_seconds": round(fit_s, 2), "predict_seconds": round(pred_s, 3),
     }
-    row.update(s)
+    if score:
+        row.update({"accuracy": s["model_Acc"], "macro_f1": s["model_F1"],
+                    "log_loss": s["model_LogLoss"], "ece": s["model_ECE"],
+                    "sibling_acc": s["sibling_Acc"]})
+        row.update(s)
     return row, model, P
 
 
@@ -397,19 +399,27 @@ def compare_val(args, frames, y, X, out, commit):
 
 
 def final_test(args, frames, y, X, out, commit, branch):
-    target = out / f"test_results_{branch}.csv"
+    score = not args.no_score
+    target = out / (f"test_results_{branch}.csv" if score else f"test_preds_{branch}.csv")
     if target.exists() and not args.force:
         sys.exit(f"{target} 가 이미 있다. 재평가는 튜닝이 된다. 덮어쓰려면 --force.")
     rows = []
     for seed in SEEDS:
-        row, model, P = run_branch(branch, X, y, seed, HP, args.encoder, split="test")
+        row, model, P = run_branch(branch, X, y, seed, HP, args.encoder,
+                                   split="test", score=score)
+        pred_path = args.pred_dir / f"test_D_fusion_{branch}_seed{seed}.csv"
+        ev.save_pred(frames["test"].id, P, ev.CLASSES, pred_path)
+        row["pred_file"] = pred_path.name
         rows.append(row)
-        ev.save_pred(frames["test"].id, P, ev.CLASSES,
-                     args.pred_dir / f"test_D_fusion_{branch}_seed{seed}.csv")
     res = pd.DataFrame(rows).assign(code_commit=commit)
     res.to_csv(target, index=False)
-    print(res[["run_id", "model_BA", "accuracy", "macro_f1", "company_BA"]]
-          .to_string(index=False, float_format=lambda v: f"{v:.4f}"))
+    if score:
+        print(res[["run_id", "model_BA", "accuracy", "macro_f1", "company_BA"]]
+              .to_string(index=False, float_format=lambda v: f"{v:.4f}"))
+    else:
+        print("\ntest 채점을 생략했다. 예측 파일만 저장했고 지표는 계산하지 않았다.")
+        print(res[["run_id", "config", "centering", "split", "n_samples", "pred_file"]]
+              .to_string(index=False))
     return res
 
 
@@ -431,6 +441,8 @@ def main():
     p.add_argument("--pred-dir", type=Path, default=ROOT / "preds")
     p.add_argument("--cache-dir", type=Path, default=ROOT / "results/course/D/embeddings")
     p.add_argument("--final", choices=BRANCHES, help="test를 1회 평가할 분기")
+    p.add_argument("--no-score", action="store_true",
+                   help="--final 에서 test 예측만 저장하고 채점은 하지 않는다 (팀 일괄 채점용)")
     p.add_argument("--force", action="store_true")
     p.add_argument("--epochs", type=int)
     p.add_argument("--commit")
@@ -464,6 +476,7 @@ def main():
     if open_test:
         final_test(args, frames, y, X, args.out_dir, commit, args.final)
         meta["final_branch"] = args.final
+        meta["test_scored"] = not args.no_score
     else:
         meta.update(compare_val(args, frames, y, X, args.out_dir, commit)[1])
 

@@ -1,0 +1,524 @@
+% LLM 작성 모델 식별 — 최종 결과 보고서
+% 컴파일: Overleaf에서 Menu > Compiler > XeLaTeX 로 설정 (kotex 사용)
+% 상태: 초안 (2026-12-15). D 담당분만 채움, A/B/C 모델 절은 목차만 둠.
+
+\documentclass[11pt]{article}
+
+\usepackage{kotex}
+\usepackage[margin=25mm]{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[작성 필요: #1]}}}
+\captionsetup{font=small, labelfont=bf}
+\setlist{itemsep=2pt, topsep=3pt}
+
+\title{\textbf{LLM 작성 모델 식별 (LLM Name Tagging)}\\[4pt]
+\large 기계학습 팀 프로젝트 최종 결과 보고서}
+\author{좌은진(A) \and 정혜원(B) \and 양서린(C) \and 원하람(D)}
+\date{2026년 12월}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\todo{초록 — 문제, 접근, 최종 성능, 핵심 관찰을 5\textasciitilde6문장으로}
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%=====================================================================
+\section{실행 환경과 라이브러리 버전}
+%=====================================================================
+본 절은 채점자가 제출 코드를 재현할 수 있도록 각 실험이 실제로 실행된 환경과
+라이브러리 버전을 기록한다. 모델마다 실행 환경이 다르므로 분리해 적는다.
+
+\subsection{공통}
+\begin{itemize}
+  \item 실행 플랫폼: Kaggle Notebook (\texttt{Linux-6.18.55+-x86\_64-with-glibc2.39})
+  \item Python 3.13.16
+  \item 공통 평가 코드 \texttt{evaluate.py}는 numpy, pandas, scikit-learn만 사용
+\end{itemize}
+
+\subsection{고전 모델 (CPU)}
+\begin{table}[h]\centering\small
+\begin{tabular}{ll}
+\toprule
+라이브러리 & 버전 \\
+\midrule
+numpy & 2.1.3 \\
+pandas & 2.3.3 \\
+scikit-learn & 1.6.1 \\
+scipy & 1.16.3 \\
+matplotlib & (Kaggle 기본 제공) \\
+\bottomrule
+\end{tabular}
+\caption{Logistic Regression·Random Forest·SVM·XGBoost 실행 환경. GPU 미사용.}
+\end{table}
+
+\todo{XGBoost 버전 (C 확인), Random Forest·SVM 실행 환경이 위와 다르면 추가}
+
+\subsection{심화 모델 (GPU)}
+\begin{table}[h]\centering\small
+\begin{tabular}{ll}
+\toprule
+항목 & 값 \\
+\midrule
+GPU & NVIDIA Tesla T4 \\
+torch & 2.11.0+cu130 \\
+sentence-transformers & (Sentence-BERT 융합, \texttt{pip install -U} 시점 버전) \\
+인코더 & \texttt{sentence-transformers/all-MiniLM-L6-v2} \\
+\bottomrule
+\end{tabular}
+\caption{Sentence-BERT 문체 융합 실행 환경.}
+\end{table}
+
+\todo{transformers·peft·datasets 버전 (DeBERTa·ModernBERT·Qwen LoRA 담당자 확인)}
+
+\paragraph{재현 절차.}
+\begin{verbatim}
+git clone -b <브랜치> https://github.com/seoultech-Machine-Learning-26-2/LLM-name-tagging.git
+cd LLM-name-tagging
+python -m pip install -r requirements-b.txt
+python -u -W ignore -m experiments.D_logistic_regression
+python -u -W ignore -m experiments.D_fusion
+\end{verbatim}
+
+%=====================================================================
+\section{문제 정의}
+%=====================================================================
+\subsection{과제}
+하나의 질문(prompt)에 대해 여러 대규모 언어 모델이 생성한 응답 텍스트가 주어졌을 때,
+각 응답을 작성한 모델이 무엇인지 맞히는 18클래스 단일 레이블 분류 문제다.
+응답의 \emph{내용}이 아니라 \emph{작성 주체}를 맞혀야 하므로, 질문의 주제가 아닌
+모델 고유의 문체적 특징을 학습해야 한다.
+
+\subsection{클래스 구성}
+전체 18개 모델이 6개 개발사에 속한다. 개발사는 모델명 접두사로 결정된다.
+
+\begin{table}[h]\centering\small
+\begin{tabular}{lll}
+\toprule
+개발사 & 모델 수 & 모델 \\
+\midrule
+Anthropic & 5 & claude-fable-5, claude-opus-4-6, claude-opus-4-8, claude-opus-5, claude-sonnet-5 \\
+Google & 4 & gemini-3.1-pro-preview, gemini-3.6-flash, gemini-3.7-flash, gemini-3.8-flash \\
+OpenAI & 5 & gpt-5.5, gpt-5.6-luna, gpt-5.6-sol, gpt-5.6-terra, gpt-6-astra \\
+ZAI & 2 & glm-5.3, glm-5.3-flash \\
+Moonshot & 1 & kimi-k3 \\
+Qwen & 1 & qwen3.8-max \\
+\bottomrule
+\end{tabular}
+\caption{클래스 18개와 개발사 6개. 같은 개발사의 버전 구분(형제 구분)이 난이도의 핵심이다.}
+\end{table}
+
+\subsection{난이도}
+\begin{itemize}
+  \item 같은 개발사의 인접 버전(예: \texttt{gpt-5.6-luna} vs \texttt{gpt-5.6-sol})은
+        문체 차이가 매우 작다. 이를 따로 \emph{형제 정확도}로 측정한다.
+  \item 응답 하나만 보면 질문의 주제가 문체 신호를 압도한다. 이에 대응해
+        \emph{질문 중심화}(\ref{sec:centering}절)를 도입했다.
+  \item 학습 데이터가 1,889건으로 작아 고차원 TF-IDF에서 과적합 위험이 크다.
+\end{itemize}
+
+%=====================================================================
+\section{데이터 이해와 전처리}
+%=====================================================================
+\subsection{데이터 분할}
+질문 단위로 분할해 같은 \texttt{prompt\_id}의 응답이 서로 다른 split에 섞이지 않게 했다.
+이는 같은 질문에 대한 응답이 train과 val에 나뉘어 들어가 성능이 과대평가되는 것을 막는다.
+
+\begin{table}[h]\centering\small
+\begin{tabular}{lrl}
+\toprule
+Split & 행 수 & 파일 \\
+\midrule
+train & 1,889 & \texttt{data/split/train.csv} \\
+val & 396 & \texttt{data/split/val.csv} \\
+test & 414 & \texttt{data/split/test.csv} \\
+\midrule
+합계 & 2,699 & \\
+\bottomrule
+\end{tabular}
+\caption{공통 데이터 분할(A 담당). 공통 평가 코드가 분할 크기를 assert로 검증한다.}
+\end{table}
+
+\todo{A — 원본 데이터 출처, 수집 방식, 사용 조건, 품질 검사 내용}
+
+\subsection{탐색적 데이터 분석}
+\todo{B — 문체 분석 결과, 모델별 길이·어휘 분포, 상관 히트맵 요약}
+
+\subsection{공통 문체 특징 32개}
+\todo{B — 특징 목록과 각 특징의 정의, 선정 근거}
+
+\subsection{질문 중심화}
+\label{sec:centering}
+같은 \texttt{prompt\_id}를 갖는 응답 18개의 특징 벡터 평균을 각 응답에서 빼는 변환이다.
+질문에서 비롯된 공통 성분(주제, 요구 형식)을 제거하고 작성 모델 고유의 편차만 남긴다.
+응답 $i$가 질문 $p(i)$에 속할 때,
+\begin{equation}
+\tilde{x}_i = x_i - \frac{1}{|\{j : p(j) = p(i)\}|} \sum_{j : p(j) = p(i)} x_j .
+\end{equation}
+
+이 변환은 예측 시점에 \emph{같은 질문의 응답 묶음 전체}를 함께 입력할 수 있어야 쓸 수 있다.
+따라서 응답 하나만 보고 예측하는 조건과는 가정이 다르며, 본 보고서는 두 조건을
+\textbf{응답 단독}과 \textbf{질문 묶음}으로 구분해 보고한다.
+
+입력 구성 방식은 세 가지를 비교했다.
+\begin{itemize}
+  \item \texttt{raw}: 원본 특징 $x_i$
+  \item \texttt{centered}: 중심화 특징 $\tilde{x}_i$
+  \item \texttt{concat}: 두 벡터를 이어 붙인 $[x_i ; \tilde{x}_i]$ (차원 2배)
+\end{itemize}
+
+%=====================================================================
+\section{평가 지표}
+%=====================================================================
+클래스 분포 불균형과 개발사별 모델 수 차이를 고려해 공통 평가 코드
+(\texttt{evaluate.py}, C 담당)로 다음을 계산한다. 주 지표는 \textbf{모델 BA}다.
+
+\begin{table}[h]\centering\small
+\begin{tabular}{lp{95mm}}
+\toprule
+지표 & 정의 \\
+\midrule
+모델 BA & 18클래스 balanced accuracy. 클래스별 재현율의 평균이므로 다수 클래스 편향을 상쇄 \\
+Macro F1 & 클래스별 F1의 단순 평균 \\
+LogLoss & 예측 확률의 교차 엔트로피. 확신도까지 평가 \\
+ECE & 예측 확신도와 실제 정답률의 차이. 클수록 과신 \\
+형제 정확도 & 개발사를 맞힌 응답 중 모델 버전까지 맞힌 비율 (모델 1개뿐인 개발사 제외) \\
+개발사 BA & 18개 확률을 개발사별로 합산해 6클래스로 환산한 뒤의 BA \\
+\bottomrule
+\end{tabular}
+\caption{공통 평가 지표.}
+\end{table}
+
+\paragraph{동률 처리 규칙.}
+seed 3개(42, 43, 44)의 평균 모델 BA가 가장 높은 설정을 고르되, 1위와의 차이가
+1위의 seed 표준편차 이내이면 LogLoss가 낮은 쪽을 택한다.
+
+\paragraph{test 채점 원칙.}
+각자 val로만 설정과 조합을 고정하고, test는 모든 예측 파일과 앙상블 조합이
+확정된 뒤 공통 평가 코드로 \textbf{단 한 번} 채점한다. 이는 test를 반복 참조해
+사실상 두 번째 검증 집합으로 쓰는 것을 막기 위한 팀 합의다.
+
+%=====================================================================
+\section{적용한 알고리즘}
+%=====================================================================
+
+\subsection{Random Forest (A)}
+\todo{A — 알고리즘 이론, 설정 탐색, 결과, 특징 중요도 해석}
+
+\subsection{DeBERTa + 주제 적대 학습 (A)}
+\todo{A — gradient reversal 원리, $\lambda$ 설정, 결과}
+
+\subsection{Linear SVM (B)}
+\todo{B — 마진 최대화 원리, 특징 구성별 비교, 스케일링 영향}
+
+\subsection{ModernBERT + 대조 학습 (B)}
+\todo{B — 대조 손실 정의, 결과}
+
+\subsection{XGBoost (C)}
+\todo{C — 부스팅 원리, 과적합 관찰과 규제 설정}
+
+\subsection{Qwen + LoRA (C)}
+\todo{C — LoRA 저랭크 분해 원리, 어댑터 설정, Q2/Q3/Q4/V3 조건 차이}
+
+%---------------------------------------------------------------------
+\subsection{Logistic Regression (D)}
+%---------------------------------------------------------------------
+\subsubsection{이론적 이해}
+다항 로지스틱 회귀는 입력 $x$에 대해 클래스 $k$의 확률을 선형 결합의 softmax로 모형화한다.
+\begin{equation}
+P(y = k \mid x) = \frac{\exp(w_k^\top x + b_k)}{\sum_{j=1}^{18} \exp(w_j^\top x + b_j)}
+\end{equation}
+L2 규제를 둔 음의 로그우도를 최소화하며, 목적함수가 볼록이므로 전역 최적해가 유일하다.
+lbfgs는 결정론적 2차 근사 최적화이므로 \texttt{random\_state}가 결과를 바꾸지 않는다.
+실제로 seed 42·43·44의 예측 확률이 완전히 동일했고, 이는 버그가 아니라 알고리즘의 성질이다.
+계수 $w_k$를 직접 읽을 수 있어 어떤 문체 특징이 어느 모델을 가리키는지 해석할 수 있다는
+점이 심화 모델 대비 장점이다.
+
+\subsubsection{설정과 탐색 범위}
+\begin{table}[h]\centering\small
+\begin{tabular}{ll}
+\toprule
+항목 & 값 \\
+\midrule
+입력 종류 & 문체 32개 / 문자 TF-IDF / 결합 \\
+TF-IDF 차원 & 1{,}000, 5{,}000, 30{,}000 \\
+규제 계수 $C$ & 0.1, 1, 10, 100 \\
+질문 중심화 & raw, centered, concat \\
+solver / penalty & lbfgs / L2, \texttt{max\_iter}=5000 \\
+seed & 42, 43, 44 \\
+\bottomrule
+\end{tabular}
+\caption{Logistic Regression 탐색 범위. 스케일링 미적용 대조군을 포함해
+총 45개 설정을 val에서 비교했다.}
+\end{table}
+
+\subsubsection{결과}
+\begin{table}[h]\centering\small
+\begin{tabular}{lrrrrr}
+\toprule
+설정 & train BA & val BA & Macro F1 & LogLoss & ECE \\
+\midrule
+\texttt{combined\_mf5000\_C10.0\_concat} (최종) & 1.0000 & \textbf{0.4116} & 0.3959 & 1.8446 & 0.1291 \\
+\texttt{combined\_mf5000\_C10.0\_centered} & 0.9984 & 0.4066 & 0.3963 & 1.7291 & 0.1068 \\
+\texttt{combined\_mf5000\_C100.0} (원본) & 1.0000 & 0.3384 & 0.3238 & 2.5392 & 0.2677 \\
+\texttt{combined\_mf30000\_C100.0} & 1.0000 & 0.3131 & 0.2903 & 2.3027 & 0.2172 \\
+\texttt{combined\_mf1000\_C100.0} & 1.0000 & 0.2753 & 0.2698 & 3.0077 & 0.3676 \\
+\bottomrule
+\end{tabular}
+\caption{주요 설정의 val 성능(seed 42). 출처: \texttt{results/course/D/logistic\_regression/val\_results.csv}.
+LR은 결정론적이라 seed 43·44도 같은 값이다.}
+\end{table}
+
+관찰한 점은 네 가지다. 첫째, 같은 입력·같은 $C$에서 질문 중심화를 더하자 val BA가
+0.3384에서 0.4116으로 올랐다. 둘째, 모든 설정에서 train BA가 1.0에 도달해 과적합
+상태이며, 중심화는 과적합을 없앤 것이 아니라 val 쪽 일반화를 끌어올렸다.
+셋째, TF-IDF 차원을 고정 $C=100$에서 비교하면 30{,}000(0.3131)보다 5{,}000(0.3384)이
+높았으나, 차원별로 최적 $C$가 달라 차원 축소만의 효과로 단정하지 않는다.
+넷째, 단독 신뢰구간은 폭이 약 0.10으로 서로 크게 겹쳐 설정 간 우열을 말할 수 없었고,
+같은 질문에 대한 두 설정의 예측을 짝지어 비교하는 paired bootstrap이 필요했다.
+
+\paragraph{통계적 비교.}
+최종 설정의 val BA 95\% 신뢰구간은 [0.3561, 0.4596]이다
+(\texttt{val\_ci.csv}). 최종 설정과 나머지 설정을 짝지어 비교한 43개 쌍 중
+\textbf{39개에서 최종 설정이 우세}했고(차이의 신뢰구간이 0보다 큼),
+열세인 경우는 없었으며 4개는 구분되지 않았다 (\texttt{val\_pairwise.csv}).
+
+\todo{계수 해석 — \texttt{coefficients\_style.csv} 기반으로 어떤 문체 특징이 어느 모델을 가리켰는지}
+
+%---------------------------------------------------------------------
+\subsection{Sentence-BERT + 문체 융합 (D)}
+%---------------------------------------------------------------------
+\subsubsection{이론적 이해와 가설}
+사전학습된 문장 임베딩(\texttt{all-MiniLM-L6-v2}, 384차원)은 문장의 \emph{의미}를 담는다.
+여기에 문체 특징 32개를 이어 붙이면 의미와 문체를 함께 쓸 수 있고, 문체 단독보다
+나을 것이라는 가설을 세웠다. 인코더는 동결하고 분류 헤드만 학습해, 작은 데이터에서
+사전학습 표현을 그대로 활용하는 전이학습 구성을 택했다.
+
+\subsubsection{설정}
+\begin{itemize}
+  \item 구조: MLP $256 \to 128 \to 18$, BatchNorm + Dropout 0.3
+  \item 최적화: AdamW, lr $10^{-3}$, weight decay $10^{-4}$, batch 32
+  \item 학습: 최대 40 epoch, patience 8, val BA 최고 epoch 선택
+  \item 입력 차원: 의미 384 / 문체 32 / 융합 416, 각각 중심화 여부 2가지 → 6개 분기
+  \item 분할·seed·구조·최적화·epoch 예산을 모두 고정하고 \textbf{입력과 중심화 여부만} 변경
+\end{itemize}
+
+\subsubsection{결과}
+\begin{table}[h]\centering\small
+\begin{tabular}{lrrrrrr}
+\toprule
+분기 & train BA & val BA & (표준편차) & Macro F1 & ECE & 평균 epoch \\
+\midrule
+\texttt{semantic} & 0.8609 & 0.1582 & 0.0096 & 0.1567 & 0.2259 & 15.3 \\
+\texttt{semantic\_centered} & 0.7236 & 0.2399 & 0.0076 & 0.2254 & 0.0489 & 3.3 \\
+\texttt{style} & 0.4118 & 0.2753 & 0.0025 & 0.2559 & 0.0644 & 12.3 \\
+\texttt{style\_centered} & 0.4923 & \textbf{0.3577} & 0.0105 & 0.3416 & 0.0465 & 13.3 \\
+\texttt{fusion} & 0.7461 & 0.2475 & 0.0067 & 0.2337 & 0.1164 & 9.3 \\
+\texttt{fusion\_centered} & 0.8828 & 0.3527 & 0.0102 & 0.3433 & 0.0964 & 5.3 \\
+\bottomrule
+\end{tabular}
+\caption{6개 분기의 val 성능 (seed 42·43·44 평균).
+출처: \texttt{results/course/D/fusion/val\_results.csv}.}
+\end{table}
+
+\paragraph{가설 검증 결과.}
+질문 중심화는 세 입력 모두에서 개선됐고, 융합 분기에서 효과가 가장 컸다.
+seed 3개 평균 기준으로 의미 $+0.0816$, 문체 $+0.0825$, 융합 $+0.1052$다.
+반면 \textbf{의미 정보 추가의 기여는 확인하지 못했다.}
+융합+중심화(0.3527)가 문체 단독+중심화(0.3577)보다 수치상 낮았고, 두 값의 차이
+0.005는 각 분기의 seed 표준편차(약 0.010)보다 작다. 따라서 정확한 결론은
+``융합이 해롭다''가 아니라 ``추가 기여를 확인하지 못했다''이다.
+
+\paragraph{과적합과 그 해석.}
+의미 단독 분기는 train BA 0.8609에 val BA 0.1582로 가장 심한 과적합을 보였고,
+ECE도 0.2259로 가장 컸다. 반면 문체 단독은 train BA 0.4118로 애초에 train조차
+맞히지 못했는데 val은 0.2753으로 더 높았다. 즉 의미 임베딩 384차원은 1{,}889건의
+학습 데이터를 외우기에 충분했고, 외운 내용이 작성 모델이 아니라 질문의 주제였다.
+질문 중심화가 의미 분기에서 ECE를 0.2259에서 0.0489로 떨어뜨린 것이 이를 뒷받침한다.
+
+%=====================================================================
+\section{단일 모델 성능 비교}
+%=====================================================================
+무작위 추측의 기대 성능은 $1/18 \approx 0.056$이다.
+아래 표는 각 담당자가 공통 평가 코드로 측정해 저장소에 올린 결과 파일만을 근거로 하며,
+질문 중심화 사용 여부에 따라 예측 시 쓰는 정보가 다르므로 열을 분리한다.
+
+\begin{table}[h]\centering\small
+\begin{tabular}{llrrc}
+\toprule
+담당 & 모델 & 응답 단독 & 질문 묶음 & seed \\
+\midrule
+\multicolumn{5}{l}{\textit{고전 모델}} \\
+A & Random Forest & 0.2054 & 0.2744 & 3 \\
+B & Linear SVM & 0.3131 & 0.3864 & 1 \\
+C & XGBoost & --- & 0.3796 & 3 \\
+D & Logistic Regression & 0.3384 & \textbf{0.4116} & 3 \\
+\midrule
+\multicolumn{5}{l}{\textit{심화 모델}} \\
+A & DeBERTa & 0.3207 & 0.4091 & 1 \\
+B & ModernBERT & 0.3409 & 0.3796 & 3 \\
+C & Qwen + LoRA & 0.3283 & \textbf{0.5034} & 1 / 3 \\
+D & Sentence-BERT 융합 & 0.2753 & 0.3578 & 3 \\
+\bottomrule
+\end{tabular}
+\caption{단일 모델 val 모델 BA. 각 담당자가 저장소에 올린 \textbf{예측 확률 파일}을
+공통 지표 정의로 일괄 재계산한 값이며, seed가 여러 개면 평균이다.
+각 조건에서 해당 모델의 최고 설정을 적었다.
+XGBoost는 응답 단독 조건의 예측 파일이 저장소에 없어 비워 둔다.}
+\end{table}
+
+\paragraph{표에 쓴 설정.}
+Random Forest는 \texttt{d10}에서 원본과 concat,
+Linear SVM은 \texttt{combined\_C10}과 \texttt{combined\_concat\_C0.1},
+XGBoost는 \texttt{val\_C\_XGB},
+Logistic Regression은 \texttt{combined\_mf5000\_C100.0}과 \texttt{combined\_mf5000\_C10.0\_concat},
+DeBERTa는 \texttt{lam0}과 \texttt{qb\_center\_lam0},
+ModernBERT는 \texttt{lam0\_ep8}과 \texttt{lam0\_ep8\_qbatch\_center},
+Qwen LoRA는 \texttt{Q2}(응답 단독)와 \texttt{Q4\_hier}(질문 묶음),
+Sentence-BERT 융합은 \texttt{style}과 \texttt{style\_centered}다.
+
+\paragraph{관찰.}
+첫째, \textbf{질문 중심화는 두 조건을 모두 측정한 7개 모델 전부에서 개선됐다}
+(XGBoost는 응답 단독 예측 파일이 없어 제외). 개선폭은 Random Forest
+$+0.069$, SVM $+0.073$, Logistic Regression $+0.073$, DeBERTa $+0.088$,
+ModernBERT $+0.039$, 융합 $+0.083$, Qwen LoRA $+0.175$다.
+둘째, 응답 단독 조건에서는 고전 모델과 심화 모델의 차이가 크지 않다
+(최고 0.3409 vs 0.3384). 모델 용량보다 입력에 섞인 질문 성분이 병목이었음을 시사한다.
+셋째, 질문 묶음 조건에서는 Qwen LoRA가 0.5034로 뚜렷이 앞선다.
+
+\todo{모델별 오류 패턴 비교, 어떤 클래스에서 서로 보완적인지}
+
+\todo{A·B — DeBERTa와 SVM은 seed 1개뿐이라 seed 변동과 조건 차이를 구분할 수 없다.
+seed 43·44 추가 여부 확인}
+
+%=====================================================================
+\section{팀 앙상블}
+%=====================================================================
+\subsection{설계}
+각 모델의 예측 확률(\texttt{id} + 18개 확률, 알파벳순)을 평균해 결합한다.
+조합과 가중치는 \textbf{val로만} 정하고, 확정된 조합을 test 예측 파일에 그대로
+적용해 한 번 채점한다.
+
+조합 후보는 네 가지다: 개인 모델 각각 / 고전 평균 / 심화 평균 / 전체 평균.
+
+\subsection{두 트랙 분리}
+질문 중심화를 쓰는 모델과 응답 하나만 보는 모델은 예측 시 사용하는 정보가 다르다.
+이를 섞으면 ``응답 단독 예측'' 조건이 깨지므로 앙상블을 두 트랙으로 분리한다.
+\begin{itemize}
+  \item \textbf{응답 단독 트랙}: 응답 하나만 입력으로 받는 모델만 결합
+  \item \textbf{질문 묶음 트랙}: 같은 질문의 응답 18개를 함께 쓰는 모델만 결합
+\end{itemize}
+
+\subsection{확률 보정 문제}
+단순 평균은 모든 모델의 확률을 같은 신뢰도로 취급한다. 그러나 각 모델의 ECE는
+크게 다르다.
+
+\begin{table}[h]\centering\small
+\begin{tabular}{llrr}
+\toprule
+담당 & 모델 (질문 묶음 조건) & val BA & val ECE \\
+\midrule
+A & Random Forest (concat) & 0.2744 & 0.0588 \\
+A & DeBERTa (qb\_center) & 0.4091 & 0.1689 \\
+B & Linear SVM (combined\_concat) & 0.3864 & 0.1188 \\
+B & ModernBERT (qbatch\_center) & 0.3914 & 0.1266 \\
+C & XGBoost & 0.3796 & 0.0606 \\
+C & Qwen LoRA (Q4\_hier) & 0.5034 & 0.1713 \\
+D & Logistic Regression (concat) & 0.4116 & 0.1299 \\
+D & Sentence-BERT 융합 (style\_centered) & 0.3578 & 0.0466 \\
+\bottomrule
+\end{tabular}
+\caption{질문 묶음 조건 모델의 val BA와 ECE. 예측 파일에서 일괄 재계산.
+B의 두 모델은 seed 42 기준, 나머지 중 seed 3개가 있는 모델은 평균이다.}
+\end{table}
+
+ECE가 가장 작은 융합(0.0466)과 가장 큰 Qwen LoRA(0.1713) 사이에 약 3.7배 차이가 있다.
+확률을 단순 평균하면 과신하는 모델이 결과를 더 끌어당기므로, 단순 평균과 함께
+순위 평균 또는 temperature 보정 후 평균을 val에서 비교한다.
+단, ECE가 큰 모델이 곧 성능이 낮은 모델은 아니다 — Qwen LoRA는 BA가 가장 높으면서
+ECE도 가장 크다. 따라서 ECE만으로 가중치를 낮추는 것은 적절하지 않다.
+
+\todo{앙상블 조합별 val 결과표, 최종 선택 조합과 근거}
+
+\todo{test 1회 채점 결과 — 선택 조합의 test 성능, val과의 차이 분석}
+
+%=====================================================================
+\section{구현한 코드 설명}
+%=====================================================================
+\subsection{저장소 구조}
+\begin{table}[h]\centering\small
+\begin{tabular}{ll}
+\toprule
+경로 & 내용 \\
+\midrule
+\texttt{data/split/} & 공통 train/val/test 분할, 라벨 맵 \\
+\texttt{features/} & 문체 특징 추출, 문자 TF-IDF, EDA \\
+\texttt{evaluate.py} & 공통 평가 코드 (지표, 예측 파일 검증, bootstrap) \\
+\texttt{experiments/} & 모델별 실행 코드 \\
+\texttt{notebooks/} & 실제 실행한 Kaggle 노트북 원본 \\
+\texttt{preds/} & val·test 예측 확률 파일 \\
+\texttt{results/course/} & 지표, 그림, 메타데이터 \\
+\bottomrule
+\end{tabular}
+\caption{저장소 구조.}
+\end{table}
+
+\subsection{예측 파일 규약}
+모든 예측 파일은 \texttt{id} 열과 18개 클래스 확률 열(알파벳순)을 가진다.
+공통 평가 코드가 열 이름, \texttt{id} 중복, 평가 대상과의 일치를 검증한다.
+val과 test 파일을 짝으로 저장해야 val에서 고른 조합을 test에 적용할 수 있다.
+
+\subsection{D 담당 코드}
+\begin{itemize}
+  \item \texttt{experiments/D\_logistic\_regression.py} — 설정 격자 탐색, val 비교,
+        신뢰구간·paired bootstrap, 계수 추출, test 예측
+  \item \texttt{experiments/D\_fusion.py} — 임베딩 추출·캐시, 6개 분기 학습, val 비교, test 예측
+\end{itemize}
+
+\paragraph{test 예측 생성 방식.}
+두 코드 모두 \texttt{-{}-final <설정>} 으로만 test를 연다. 팀의 일괄 채점 합의에 맞춰
+\texttt{-{}-no-score} 옵션을 추가해, test 예측 파일만 저장하고 지표는 계산하지 않도록 했다.
+이 경우 \texttt{metadata.json}에 \texttt{test\_scored: false}가 기록되어
+채점하지 않았음을 확인할 수 있다.
+
+\todo{A/B/C 담당 코드 설명}
+
+%=====================================================================
+\section{한계와 개선 방향}
+%=====================================================================
+\begin{itemize}
+  \item 학습 데이터 1,889건은 18클래스 분류에 작다. 클래스당 평균 약 105건이다.
+  \item 질문 중심화는 같은 질문의 응답 묶음을 함께 쓸 수 있을 때만 적용 가능하다.
+        응답 하나만 주어지는 실제 상황에는 쓸 수 없다.
+  \item epoch을 val BA 최고 지점으로 고른 모델은 val 점수가 약간 낙관적일 수 있다.
+  \item \todo{추가}
+\end{itemize}
+
+%=====================================================================
+\section{역할 분담}
+%=====================================================================
+\begin{table}[h]\centering\small
+\begin{tabular}{lll}
+\toprule
+담당 & 공통 작업 & 모델 \\
+\midrule
+A · 좌은진 & 데이터 점검·분할 & Random Forest / DeBERTa + 주제 적대 학습 \\
+B · 정혜원 & EDA·문체 특징 추출 & Linear SVM / ModernBERT + 대조 학습 \\
+C · 양서린 & 평가 지표·공통 평가 코드 & XGBoost / Qwen + LoRA \\
+D · 원하람 & 모델 조사·실험 설계 & Logistic Regression / Sentence-BERT 문체 융합 \\
+\bottomrule
+\end{tabular}
+\caption{역할 분담.}
+\end{table}
+
+\end{document}
