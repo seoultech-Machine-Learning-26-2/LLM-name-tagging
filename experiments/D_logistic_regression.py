@@ -432,6 +432,28 @@ def compare_val(args, frames, y, out, commit):
         ev.save_pred(frames["val"].id, P, ev.CLASSES,
                      args.pred_dir / f"val_D_lr_{best.config}_seed{seed}.csv")
 
+    for name in (args.save_config or []):
+        if name == best.config:
+            print(f"\n[seed 변동] {name}: 최고 설정과 같아 건너뜀")
+            continue
+        hit = lr[lr.config == name]
+        if hit.empty:
+            sys.exit(f"--save-config {name}: 탐색한 설정에 없다. "
+                     f"val_results.csv 의 config 값을 쓴다.")
+        extra = hit.iloc[0]
+        hp = json.loads(extra.params)
+        print(f"\n[seed 변동] {name} (--save-config)")
+        for seed in SEEDS:
+            if seed == 42:
+                P = Ps[name]
+            else:
+                row, _, P = run(extra.feature_set, hp["C"], frames, y, seed,
+                                hp["max_features"] or BASE_MF,
+                                mode=hp.get("centering", "raw"))
+                rows.append(row)
+            ev.save_pred(frames["val"].id, P, ev.CLASSES,
+                         args.pred_dir / f"val_D_lr_{name}_seed{seed}.csv")
+
     res = pd.DataFrame(rows).assign(code_commit=commit)
     res.to_csv(out / "val_results.csv", index=False)
     (res[res.model == "LogisticRegression"]
@@ -516,6 +538,8 @@ def main():
     p.add_argument("--final", help="test를 1회 평가할 설정 이름 (예: combined_mf5000_C100.0)")
     p.add_argument("--no-score", action="store_true",
                    help="--final 에서 test 예측만 저장하고 채점은 하지 않는다 (팀 일괄 채점용)")
+    p.add_argument("--save-config", action="append", metavar="CONFIG",
+                   help="최고 설정 외에 val 예측을 seed별로 저장할 설정 이름 (여러 번 지정 가능)")
     p.add_argument("--force", action="store_true")
     p.add_argument("--commit")
     args = p.parse_args()
@@ -542,6 +566,7 @@ def main():
         meta["test_scored"] = not args.no_score
     else:
         meta.update(compare_val(args, frames, y, args.out_dir, commit)[1])
+        meta["saved_configs"] = args.save_config or []
 
     (args.out_dir / "metadata.json").write_text(
         json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
