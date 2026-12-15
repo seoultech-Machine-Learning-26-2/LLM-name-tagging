@@ -25,7 +25,7 @@
 - [다음 단계 A·B·C·D 작업 계획](next-tasks-A-B-C-D.md): 강의 중심 실험·담당·일정. 기존 수행 기록과 구분한다.
 - [개인 실험 결과 템플릿](experiment-result-template.md): 새 실험 보고서를 만들 때 복사한다. 미실행 결과는 빈칸 또는 `미측정`으로 둔다.
 - [질문함·회의 안건](discussion.md): 팀원에게 할 질문·제안을 적고 결정 결과를 기록한다.
-- B 실험 결과 (2026-11-18, val 완료·test 예측 저장, 채점은 팀 통합 때): [Linear SVM](experiments/B-svm.md) · [ModernBERT + 대조 학습](experiments/B-modernbert.md)
+- B 실험 결과 (2026-12-15 갱신, val 기록 유지·공식 test 통합 채점 결과 반영): [Linear SVM](experiments/B-svm.md) · [ModernBERT + 대조 학습](experiments/B-modernbert.md)
 - C 실험 결과 (2026-11-18, val 완료·test 예측 저장, 채점은 팀 통합 때): [요약](experiments/C-summary.md) · [XGBoost](experiments/C-xgboost.md) · [Qwen3.5-0.8B + LoRA](experiments/C-qwen-lora.md)
 - [11/25 중간발표 자료](midterm-presentation.md) (2026-11-21, C 정리, val 기준 6분 30초·13장): PPT(A)·대본(D)·발표(B)용 슬라이드별 화면·말할 것·숫자 출처
 - [팀 앙상블·test 일괄 채점 결과](experiments/team-ensemble.md) (2026-12-15, C, test 1회 채점 완료): 질문 묶음 상위 3개 test BA 0.560, 응답 단독 상위 3개 0.418
