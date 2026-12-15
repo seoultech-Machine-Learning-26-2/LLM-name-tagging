@@ -1,0 +1,11 @@
+특징 수 231
+seed 42 trees 315 val model_BA 0.2576
+seed 43 trees 351 val model_BA 0.2576
+seed 44 trees 398 val model_BA 0.2601
+ seed  trees  sec  model_BA  model_Precision  model_Recall  model_F1  model_F1w  model_Acc  model_LogLoss  model_ECE  sibling_Acc  company_BA  company_BA_argmax  company_Precision  company_Recall  company_F1  company_F1w  company_Acc  company_LogLoss  company_ECE
+   42    315 10.4    0.2576           0.2468        0.2576    0.2348     0.2348     0.2576         2.1574     0.0988       0.3974      0.4678             0.4970             0.5457          0.4678      0.4611       0.6072       0.6515           0.9457       0.0985
+   43    351 11.7    0.2576           0.2369        0.2576    0.2352     0.2352     0.2576         2.1673     0.0868       0.3766      0.4693             0.5284             0.5415          0.4693      0.4618       0.6085       0.6540           0.9325       0.0702
+   44    398 15.9    0.2601           0.2381        0.2601    0.2370     0.2370     0.2601         2.1556     0.0972       0.3913      0.4610             0.5140             0.5455          0.4610      0.4490       0.6040       0.6540           0.9239       0.0521
+val model_BA seed 평균 0.2584 ± 0.0012
+val seed 3개 확률 평균: {'model_BA': 0.2576, 'model_Precision': 0.2281, 'model_Recall': 0.2576, 'model_F1': 0.2322, 'model_F1w': 0.2322, 'model_Acc': 0.2576, 'model_LogLoss': 2.1523, 'model_ECE': 0.0854, 'sibling_Acc': 0.386, 'company_BA': 0.4655, 'company_BA_argmax': 0.5163, 'company_Precision': 0.5377, 'company_Recall': 0.4655, 'company_F1': 0.457, 'company_F1w': 0.6089, 'company_Acc': 0.654, 'company_LogLoss': 0.9315, 'company_ECE': 0.0743}
+versions: python 3.13.18 | xgboost 3.4.1 | numpy 2.5.3 | pandas 3.0.5 | sklearn 1.10.0 | scipy 1.18.1
