@@ -1,0 +1,20 @@
+constant in train: ['line_count', 'blank_line_ratio', 'heading_per_100_lines', 'bullet_per_100_lines', 'numbered_per_100_lines', 'code_fence_per_100_lines', 'bold_per_100_chars', 'link_per_100_chars', 'backtick_per_100_chars']
+d3_lr0.05 0.202
+d3_lr0.1 0.21
+d6_lr0.05 0.227
+d6_lr0.1 0.235
+d3+reg 0.227
+B32+funcword 0.242
+B32+charSVD100 0.237
+B32+funcword+charSVD100 0.258
+full+centered 0.38
+       group                     run  n_feat  model_BA    sd  model_F1  LogLoss   ECE  sibling  company_BA  hung_BA  train_BA  trees   sec
+1_common_B32               d3_lr0.05      32     0.202 0.000     0.189    2.377 0.092    0.319       0.404    0.265     0.740    175   3.1
+1_common_B32                d3_lr0.1      32     0.210 0.000     0.198    2.394 0.096    0.338       0.416    0.265     0.757     92   1.5
+1_common_B32               d6_lr0.05      32     0.227 0.000     0.215    2.426 0.065    0.358       0.403    0.237     0.963     82   3.4
+1_common_B32                d6_lr0.1      32     0.235 0.000     0.230    2.449 0.058    0.373       0.411    0.245     0.941     34   2.8
+       2_reg                  d3+reg      32     0.227 0.004     0.214    2.377 0.074    0.367       0.415    0.272     0.644    224   9.3
+      3_feat            B32+funcword     131     0.242 0.000     0.234    2.230 0.093    0.391       0.435    0.298     0.938    383  11.7
+      3_feat          B32+charSVD100     132     0.237 0.000     0.218    2.227 0.098    0.373       0.466    0.290     0.989    299  14.5
+      3_feat B32+funcword+charSVD100     231     0.258 0.001     0.236    2.160 0.094    0.388       0.466    0.324     0.999    398  73.4
+    4_struct           full+centered     231     0.380 0.001     0.378    1.771 0.061    0.507       0.598    0.423     1.000    538 115.5
