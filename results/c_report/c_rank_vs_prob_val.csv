@@ -1,0 +1,5 @@
+track,combine,all_avg_BA_mean,all_avg_BA_std
+question_group,prob,0.5261,0.0162
+question_group,rank,0.4663,0.0039
+response_only,prob,0.3788,0.0025
+response_only,rank,0.3636,0.0
