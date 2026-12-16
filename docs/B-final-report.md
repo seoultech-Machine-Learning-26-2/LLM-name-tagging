@@ -1,8 +1,8 @@
 # 최종 보고서 B 담당 본문: 특징 추출·Linear SVM·ModernBERT
 
-> 상태: B 본문 작성 완료 · 팀 보고서 통합 전 · 담당: 정혜원(B) · 작성: 2026-12-15 · B/Codex
+> 상태: B 본문 작성 완료 · 팀 보고서 통합 전 · 담당: 정혜원(B) · 작성: 2026-12-15 · 환경 재검증 갱신: 2026-12-17 · B/Codex
 
-첨부 노션 보고서의 B 담당 내용을 실제 실행 기록과 12/15 공식 test 결과에 맞춰 정리했다. 환경, 데이터 탐색·특징, SVM, ModernBERT, 결과·한계, 코드 설명을 본문으로 작성했으며 수정 제안·검토 요청은 포함하지 않는다. 새 실험·재채점은 수행하지 않았고, 이 Markdown 자체는 최종 제출용 PDF가 아니다.
+첨부 노션 보고서의 B 담당 내용을 실제 실행 기록과 12/15 공식 test 결과에 맞춰 정리했다. 환경, 데이터 탐색·특징, SVM, ModernBERT, 결과·한계, 코드 설명을 본문으로 작성했으며 수정 제안·검토 요청은 포함하지 않는다. 12/17 환경 재검증은 공식 결과와 구분해 기록했고 test 재채점은 수행하지 않았다. 이 Markdown 자체는 최종 제출용 PDF가 아니다.
 
 ## 1. 실행 환경과 재현 정보
 
@@ -11,13 +11,14 @@
 | 공통 EDA·특징 코드 검증 | Windows, Python 3.12.2, NumPy 2.4.4, pandas 3.0.2, scikit-learn 1.6.1, SciPy 1.15.3, matplotlib 3.10.9, joblib 1.4.2 |
 | SVM 학습 | Google Colab, Linux-6.6.159 x86_64, CPU, Python 3.13.16, NumPy 2.4.6, pandas 2.2.3, scikit-learn 1.6.1 |
 | ModernBERT 학습 | summary.json에 직접 기록된 항목: Google Colab, Tesla T4, Python 3.13.16, PyTorch 2.14.1+cu130, transformers 5.23.0. NumPy·pandas·scikit-learn의 동일 실행 세션 버전은 별도 확인 필요 |
+| 12/17 ModernBERT 실행 재검증 | 새 Colab T4, Python 3.13.18, PyTorch 2.14.1+cu130, transformers 5.23.0, NumPy 2.4.6, pandas 2.2.3, scikit-learn 1.6.1, SciPy 1.16.3, matplotlib 3.10.0, joblib 1.6.0, jedi 0.19.2. 중심화 seed 42의 설치·8에폭·val 저장 확인 완료 |
 | 공식 통합 채점(C) | Linux CPU, Python 3.13.18, NumPy 2.1.3, pandas 2.3.3, scikit-learn 1.6.1, SciPy 1.16.3 |
 
 환경은 단계별 기록이며 하나의 공통 설치 환경이라고 합치지 않는다. ModernBERT 체크포인트는 `answerdotai/ModernBERT-base`, 기록된 revision은 `8949b909ec900327062f0ebf497f51aef5e6f0c8`이다. 초기 실행 코드는 revision을 직접 지정하지 않았고 이후 `2658da7`부터 고정했다는 재현 한계가 있다.
 
 실행 원본·결과는 `hyewon` 브랜치에 보관했다. 초기 학습 코드 `86e3aff`, 8에폭·test 코드 `109f514`, 질문 중심화 코드 `9bbea9f`, 중심화 결과 `2c2639f`를 구분한다. 공식 채점은 C의 `seorin/f9f3c14` 코드와 `202c2fc` 결과를 기준으로 한다. 상세 출처는 9절에 연결했다.
 
-B의 실제 실행 원본은 `notebooks/B_colab.ipynb`다. 노트북에는 `pip -q install -U 'transformers>=4.48'` 설치 셀이 있다. 하한만 지정하므로 실행 시점에 따라 설치 버전이 달라질 수 있다. SVM은 공통 특징 추출 패키지를, ModernBERT는 추가로 PyTorch·transformers를 사용한다. `requirements-b.txt`만으로 ModernBERT GPU 환경까지 재현된다고 보장하지 않는다. 기존 실행 원본은 수정하지 않았다. 새 Windows 가상환경의 설치·실행 확인과 다른 컴퓨터에서의 절차는 [B 재현 환경 안내](B-reproduction-environment.md)에 기록한다. 별도 컴퓨터와 GPU 전체 학습은 검증 완료로 간주하지 않는다.
+B의 실제 실행 원본은 `notebooks/B_colab.ipynb`다. 노트북에는 `pip -q install -U 'transformers>=4.48'` 설치 셀이 있어 실행 시점에 따라 설치 버전이 달라질 수 있다. `requirements-b.txt`만으로 ModernBERT GPU 환경까지 재현된다고 보장하지 않는다. 12/17 새 Colab에서는 transformers 5.23.0을 고정하고 누락된 jedi 0.19.2를 설치한 뒤 의존성 검사를 통과했다. 별도 실행 폴더에 `preds/`를 먼저 생성하고, 원본 코드를 수정하지 않은 채 중심화 seed 42의 8에폭 학습·396개 val 예측 저장을 종료 코드 0으로 완료했다. 설치부터 실행까지 확인한 환경은 이 재검증 행이며 과거 환경 전체 복원이나 모든 seed 재현을 뜻하지 않는다. 상세 설치·폴더 준비·실행 명령과 출력 원본은 [B 재현 환경 안내](B-reproduction-environment.md#5-2026-12-17-colab-gpu-재검증)에 연결했다. 이번 val BA 0.368687은 기존 결과와 달라 공식 성능표에 합치지 않았다.
 
 ## 2. 문제와 실험 목적
 
