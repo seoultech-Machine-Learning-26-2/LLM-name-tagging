@@ -1,0 +1,90 @@
+Loading weights:   0%|          | 0/134 [00:00<?, ?it/s]Loading weights: 100%|██████████| 134/134 [00:00<00:00, 13589.55it/s]
+[transformers] [1mModernBertModel LOAD REPORT[0m from: answerdotai/ModernBERT-base
+Key               | Status     |  | 
+------------------+------------+--+-
+head.dense.weight | UNEXPECTED |  | 
+decoder.bias      | UNEXPECTED |  | 
+head.norm.weight  | UNEXPECTED |  | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+/content/B-repro-20261217/repro-run/experiments/B_modernbert.py:151: FutureWarning: `torch.cuda.amp.GradScaler(args...)` is deprecated. Please use `torch.amp.GradScaler('cuda', args...)` instead.
+  scaler = torch.cuda.amp.GradScaler()
+/content/B-repro-20261217/repro-run/experiments/B_modernbert.py:171: UserWarning: Detected call of `lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first value of the learning rate schedule. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate
+  scaler.step(opt); scaler.update(); sched.step()
+/usr/local/lib/python3.13/dist-packages/sklearn/metrics/_classification.py:3001: UserWarning: The y_pred values do not sum to one. Make sure to pass probabilities.
+  warnings.warn(
+{"epoch": 1, "train_ce": 2.7385104179382322, "train_supcon": 0.0, "val_model_BA": 0.19696969696969693, "val_acc": 0.19696969696969696, "val_macro_f1": 0.16051308142861137, "val_company_BA": 0.3946969696969697, "val_sibling_Acc": 0.3302325581395349, "val_LogLoss": 2.2730643985530143, "val_silhouette_cos": -0.14100179076194763, "elapsed_s": 54.7}
+/usr/local/lib/python3.13/dist-packages/sklearn/metrics/_classification.py:3001: UserWarning: The y_pred values do not sum to one. Make sure to pass probabilities.
+  warnings.warn(
+{"epoch": 2, "train_ce": 1.8996717282703945, "train_supcon": 0.0, "val_model_BA": 0.34595959595959597, "val_acc": 0.34595959595959597, "val_macro_f1": 0.32468244021215037, "val_company_BA": 0.48068181818181815, "val_sibling_Acc": 0.47808764940239046, "val_LogLoss": 1.8906334903310142, "val_silhouette_cos": -0.1021159365773201, "elapsed_s": 108.8}
+/usr/local/lib/python3.13/dist-packages/sklearn/metrics/_classification.py:3001: UserWarning: The y_pred values do not sum to one. Make sure to pass probabilities.
+  warnings.warn(
+{"epoch": 3, "train_ce": 1.3385615871066139, "train_supcon": 0.0, "val_model_BA": 0.3434343434343434, "val_acc": 0.3434343434343434, "val_macro_f1": 0.3252868880927122, "val_company_BA": 0.5428030303030303, "val_sibling_Acc": 0.4517374517374517, "val_LogLoss": 1.7716005790333533, "val_silhouette_cos": -0.08001367747783661, "elapsed_s": 163.3}
+/usr/local/lib/python3.13/dist-packages/sklearn/metrics/_classification.py:3001: UserWarning: The y_pred values do not sum to one. Make sure to pass probabilities.
+  warnings.warn(
+{"epoch": 4, "train_ce": 0.8962735005787441, "train_supcon": 0.0, "val_model_BA": 0.36363636363636365, "val_acc": 0.36363636363636365, "val_macro_f1": 0.3402795500180504, "val_company_BA": 0.6193181818181819, "val_sibling_Acc": 0.43820224719101125, "val_LogLoss": 1.7334063898044862, "val_silhouette_cos": -0.06385844945907593, "elapsed_s": 217.7}
+/usr/local/lib/python3.13/dist-packages/sklearn/metrics/_classification.py:3001: UserWarning: The y_pred values do not sum to one. Make sure to pass probabilities.
+  warnings.warn(
+{"epoch": 5, "train_ce": 0.49873594230129603, "train_supcon": 0.0, "val_model_BA": 0.34595959595959597, "val_acc": 0.34595959595959597, "val_macro_f1": 0.3301383905521243, "val_company_BA": 0.6204545454545455, "val_sibling_Acc": 0.42435424354243545, "val_LogLoss": 1.8502661164034386, "val_silhouette_cos": -0.05304155871272087, "elapsed_s": 272.2}
+/usr/local/lib/python3.13/dist-packages/sklearn/metrics/_classification.py:3001: UserWarning: The y_pred values do not sum to one. Make sure to pass probabilities.
+  warnings.warn(
+{"epoch": 6, "train_ce": 0.21165696953733762, "train_supcon": 0.0, "val_model_BA": 0.3484848484848484, "val_acc": 0.3484848484848485, "val_macro_f1": 0.3397011090538803, "val_company_BA": 0.6280303030303029, "val_sibling_Acc": 0.42124542124542125, "val_LogLoss": 1.939152785041361, "val_silhouette_cos": -0.046966128051280975, "elapsed_s": 326.5}
+/usr/local/lib/python3.13/dist-packages/sklearn/metrics/_classification.py:3001: UserWarning: The y_pred values do not sum to one. Make sure to pass probabilities.
+  warnings.warn(
+{"epoch": 7, "train_ce": 0.0733801850694276, "train_supcon": 0.0, "val_model_BA": 0.3333333333333333, "val_acc": 0.3333333333333333, "val_macro_f1": 0.3266163156448931, "val_company_BA": 0.5897727272727272, "val_sibling_Acc": 0.40441176470588236, "val_LogLoss": 2.122403353314041, "val_silhouette_cos": -0.044931940734386444, "elapsed_s": 380.9}
+/usr/local/lib/python3.13/dist-packages/sklearn/metrics/_classification.py:3001: UserWarning: The y_pred values do not sum to one. Make sure to pass probabilities.
+  warnings.warn(
+{"epoch": 8, "train_ce": 0.026012928650847502, "train_supcon": 0.0, "val_model_BA": 0.3686868686868687, "val_acc": 0.3686868686868687, "val_macro_f1": 0.36204162672295576, "val_company_BA": 0.6469696969696969, "val_sibling_Acc": 0.45018450184501846, "val_LogLoss": 2.157215976981108, "val_silhouette_cos": -0.04265482351183891, "elapsed_s": 435.2}
+{
+  "run_id": "B_modernbert_lam0_ep8_qbatch_center",
+  "owner": "B",
+  "model": "answerdotai/ModernBERT-base",
+  "revision": "8949b909ec900327062f0ebf497f51aef5e6f0c8",
+  "weights": null,
+  "feature_set": "raw text",
+  "question_centering": "concat [h ; h - question mean]",
+  "preprocessing": "tokenizer truncation max_len=512, mean pooling",
+  "params": "{\"lam\": 0.0, \"temp\": 0.1, \"epochs\": 8, \"lr\": 3e-05, \"max_len\": 512, \"p\": 8, \"k\": 2, \"save_test\": false, \"batch\": \"question\", \"center\": true}",
+  "seed": 42,
+  "split": "val",
+  "n_samples": 396,
+  "model_BA": 0.3686868686868687,
+  "accuracy": 0.3686868686868687,
+  "macro_f1": 0.36204162672295576,
+  "company_BA": 0.6469696969696969,
+  "company_method": "prob_sum(softmax)",
+  "fit_seconds": 435.2,
+  "predict_seconds": null,
+  "code_commit": "fb697b4",
+  "best_epoch": 8,
+  "val_silhouette_cos": -0.04265482351183891,
+  "trainable_params": 149041938,
+  "peak_gpu_mem_GB": 7.31,
+  "gpu": "Tesla T4",
+  "versions": {
+    "python": "3.13.18",
+    "torch": "2.14.1+cu130",
+    "transformers": "5.23.0"
+  },
+  "selection": "epoch with best val model BA",
+  "test_opened": false,
+  "cal_model_BA": 0.3686868686868687,
+  "cal_model_Precision": 0.3666222689060274,
+  "cal_model_Recall": 0.3686868686868687,
+  "cal_model_F1": 0.36204162672295576,
+  "cal_model_F1w": 0.36204162672295576,
+  "cal_model_Acc": 0.3686868686868687,
+  "cal_model_LogLoss": 2.157215976981108,
+  "cal_model_ECE": 0.26015553766428823,
+  "cal_sibling_Acc": 0.45018450184501846,
+  "cal_company_BA": 0.6469696969696969,
+  "cal_company_BA_argmax": 0.6575757575757576,
+  "cal_company_Precision": 0.6722505700319054,
+  "cal_company_Recall": 0.6469696969696969,
+  "cal_company_F1": 0.6545012563029997,
+  "cal_company_F1w": 0.7347657488862276,
+  "cal_company_Acc": 0.7449494949494949,
+  "cal_company_LogLoss": 0.6919735662763438,
+  "cal_company_ECE": 0.0856513500785061
+}

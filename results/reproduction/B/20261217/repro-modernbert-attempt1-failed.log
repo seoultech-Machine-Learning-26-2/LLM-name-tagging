@@ -1,0 +1,82 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Loading weights:   0%|          | 0/134 [00:00<?, ?it/s]Loading weights: 100%|██████████| 134/134 [00:00<00:00, 4171.95it/s]
+[transformers] [1mModernBertModel LOAD REPORT[0m from: answerdotai/ModernBERT-base
+Key               | Status     |  | 
+------------------+------------+--+-
+decoder.bias      | UNEXPECTED |  | 
+head.dense.weight | UNEXPECTED |  | 
+head.norm.weight  | UNEXPECTED |  | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+/content/B-repro-20261217/repro-run/experiments/B_modernbert.py:151: FutureWarning: `torch.cuda.amp.GradScaler(args...)` is deprecated. Please use `torch.amp.GradScaler('cuda', args...)` instead.
+  scaler = torch.cuda.amp.GradScaler()
+/content/B-repro-20261217/repro-run/experiments/B_modernbert.py:171: UserWarning: Detected call of `lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first value of the learning rate schedule. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate
+  scaler.step(opt); scaler.update(); sched.step()
+/usr/local/lib/python3.13/dist-packages/sklearn/metrics/_classification.py:3001: UserWarning: The y_pred values do not sum to one. Make sure to pass probabilities.
+  warnings.warn(
+{"epoch": 1, "train_ce": 2.7090381463368733, "train_supcon": 0.0, "val_model_BA": 0.22979797979797978, "val_acc": 0.2297979797979798, "val_macro_f1": 0.19780594244927877, "val_company_BA": 0.3746212121212122, "val_sibling_Acc": 0.34951456310679613, "val_LogLoss": 2.2680085928034783, "val_silhouette_cos": -0.17867009341716766, "elapsed_s": 53.7}
+/usr/local/lib/python3.13/dist-packages/sklearn/metrics/_classification.py:3001: UserWarning: The y_pred values do not sum to one. Make sure to pass probabilities.
+  warnings.warn(
+{"epoch": 2, "train_ce": 1.939650549207415, "train_supcon": 0.0, "val_model_BA": 0.29292929292929293, "val_acc": 0.29292929292929293, "val_macro_f1": 0.2549331791069659, "val_company_BA": 0.48143939393939394, "val_sibling_Acc": 0.36666666666666664, "val_LogLoss": 1.9612804404281141, "val_silhouette_cos": -0.1098284125328064, "elapsed_s": 107.6}
+/usr/local/lib/python3.13/dist-packages/sklearn/metrics/_classification.py:3001: UserWarning: The y_pred values do not sum to one. Make sure to pass probabilities.
+  warnings.warn(
+{"epoch": 3, "train_ce": 1.3994658867518106, "train_supcon": 0.0, "val_model_BA": 0.40404040404040403, "val_acc": 0.40404040404040403, "val_macro_f1": 0.3873772928364846, "val_company_BA": 0.5928030303030303, "val_sibling_Acc": 0.5132075471698113, "val_LogLoss": 1.7088009789606178, "val_silhouette_cos": -0.07839231193065643, "elapsed_s": 161.8}
+/usr/local/lib/python3.13/dist-packages/sklearn/metrics/_classification.py:3001: UserWarning: The y_pred values do not sum to one. Make sure to pass probabilities.
+  warnings.warn(
+{"epoch": 4, "train_ce": 0.8941928199359349, "train_supcon": 0.0, "val_model_BA": 0.32575757575757575, "val_acc": 0.32575757575757575, "val_macro_f1": 0.31051647107268743, "val_company_BA": 0.5674242424242424, "val_sibling_Acc": 0.42379182156133827, "val_LogLoss": 1.8431927589362351, "val_silhouette_cos": -0.07191011309623718, "elapsed_s": 216.2}
+/usr/local/lib/python3.13/dist-packages/sklearn/metrics/_classification.py:3001: UserWarning: The y_pred values do not sum to one. Make sure to pass probabilities.
+  warnings.warn(
+{"epoch": 5, "train_ce": 0.4849636080719176, "train_supcon": 0.0, "val_model_BA": 0.3535353535353536, "val_acc": 0.35353535353535354, "val_macro_f1": 0.3428754236634403, "val_company_BA": 0.5727272727272728, "val_sibling_Acc": 0.46441947565543074, "val_LogLoss": 1.9813357508608693, "val_silhouette_cos": -0.05791749060153961, "elapsed_s": 270.5}
+/usr/local/lib/python3.13/dist-packages/sklearn/metrics/_classification.py:3001: UserWarning: The y_pred values do not sum to one. Make sure to pass probabilities.
+  warnings.warn(
+{"epoch": 6, "train_ce": 0.20699118822813034, "train_supcon": 0.0, "val_model_BA": 0.3434343434343434, "val_acc": 0.3434343434343434, "val_macro_f1": 0.3377102755836201, "val_company_BA": 0.5765151515151515, "val_sibling_Acc": 0.44656488549618323, "val_LogLoss": 2.104126458974538, "val_silhouette_cos": -0.05536177009344101, "elapsed_s": 325.0}
+/usr/local/lib/python3.13/dist-packages/sklearn/metrics/_classification.py:3001: UserWarning: The y_pred values do not sum to one. Make sure to pass probabilities.
+  warnings.warn(
+{"epoch": 7, "train_ce": 0.06427227556705475, "train_supcon": 0.0, "val_model_BA": 0.34595959595959597, "val_acc": 0.34595959595959597, "val_macro_f1": 0.3384666259814953, "val_company_BA": 0.5810606060606062, "val_sibling_Acc": 0.44814814814814813, "val_LogLoss": 2.363719390712017, "val_silhouette_cos": -0.05140439793467522, "elapsed_s": 379.4}
+/usr/local/lib/python3.13/dist-packages/sklearn/metrics/_classification.py:3001: UserWarning: The y_pred values do not sum to one. Make sure to pass probabilities.
+  warnings.warn(
+{"epoch": 8, "train_ce": 0.02162160982510873, "train_supcon": 0.0, "val_model_BA": 0.3434343434343434, "val_acc": 0.3434343434343434, "val_macro_f1": 0.33925847252875446, "val_company_BA": 0.5696969696969697, "val_sibling_Acc": 0.46875, "val_LogLoss": 2.4079928219513147, "val_silhouette_cos": -0.053244683891534805, "elapsed_s": 433.7}
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/content/B-repro-20261217/repro-run/experiments/B_modernbert.py", line 230, in <module>
+    main()
+    ~~~~^^
+  File "/content/B-repro-20261217/repro-run/experiments/B_modernbert.py", line 192, in main
+    save_pred(va.id, P, CLASSES, Path("preds") / f"val_{name}_seed{args.seed}.csv")
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/content/B-repro-20261217/repro-run/evaluate.py", line 186, in save_pred
+    df.to_csv(name, index=False)
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/dist-packages/pandas/util/_decorators.py", line 333, in wrapper
+    return func(*args, **kwargs)
+  File "/usr/local/lib/python3.13/dist-packages/pandas/core/generic.py", line 3967, in to_csv
+    return DataFrameRenderer(formatter).to_csv(
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        path_or_buf,
+        ^^^^^^^^^^^^
+    ...<14 lines>...
+        storage_options=storage_options,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/lib/python3.13/dist-packages/pandas/io/formats/format.py", line 1014, in to_csv
+    csv_formatter.save()
+    ~~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/dist-packages/pandas/io/formats/csvs.py", line 251, in save
+    with get_handle(
+         ~~~~~~~~~~^
+        self.filepath_or_buffer,
+        ^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        storage_options=self.storage_options,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ) as handles:
+    ^
+  File "/usr/local/lib/python3.13/dist-packages/pandas/io/common.py", line 749, in get_handle
+    check_parent_directory(str(handle))
+    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/dist-packages/pandas/io/common.py", line 616, in check_parent_directory
+    raise OSError(rf"Cannot save file into a non-existent directory: '{parent}'")
+OSError: Cannot save file into a non-existent directory: 'preds'
