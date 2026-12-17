@@ -11,7 +11,7 @@
 | 공통 EDA·특징 코드 검증 | Windows, Python 3.12.2, NumPy 2.4.4, pandas 3.0.2, scikit-learn 1.6.1, SciPy 1.15.3, matplotlib 3.10.9, joblib 1.4.2 |
 | SVM 학습 | Google Colab, Linux-6.6.159 x86_64, CPU, Python 3.13.16, NumPy 2.4.6, pandas 2.2.3, scikit-learn 1.6.1 |
 | ModernBERT 학습 | summary.json에 직접 기록된 항목: Google Colab, Tesla T4, Python 3.13.16, PyTorch 2.14.1+cu130, transformers 5.23.0. NumPy·pandas·scikit-learn의 동일 실행 세션 버전은 별도 확인 필요 |
-| 12/17 ModernBERT 실행 재검증 | 새 Colab T4, Python 3.13.18, PyTorch 2.14.1+cu130, transformers 5.23.0, NumPy 2.4.6, pandas 2.2.3, scikit-learn 1.6.1, SciPy 1.16.3, matplotlib 3.10.0, joblib 1.6.0, jedi 0.19.2. 중심화 seed 42의 설치·8에폭·val 저장 확인 완료 |
+| 12/17 ModernBERT 실행 재검증 | 새 Colab T4, Python 3.13.18, PyTorch 2.14.1+cu130, transformers 5.23.0, tokenizers 0.23.3, NumPy 2.4.6, pandas 2.2.3, scikit-learn 1.6.1, SciPy 1.16.3, matplotlib 3.10.0, joblib 1.6.0, jedi 0.19.2. 중심화 seed 42의 설치·8에폭·val 저장 확인 완료 |
 | 공식 통합 채점(C) | Linux CPU, Python 3.13.18, NumPy 2.1.3, pandas 2.3.3, scikit-learn 1.6.1, SciPy 1.16.3 |
 
 환경은 단계별 기록이며 하나의 공통 설치 환경이라고 합치지 않는다. ModernBERT 체크포인트는 `answerdotai/ModernBERT-base`, 기록된 revision은 `8949b909ec900327062f0ebf497f51aef5e6f0c8`이다. 초기 실행 코드는 revision을 직접 지정하지 않았고 이후 `2658da7`부터 고정했다는 재현 한계가 있다.
